@@ -502,7 +502,7 @@ function cardPremio(p) {
   const io = u && p.vincitori.some((v) => v.id === u.id);
   return `<div class="premio-card${io ? " mio" : ""}">
     ${p.immagine ? `<img src="${esc(p.immagine)}" alt="" loading="lazy">` : ""}
-    <div class="pc-t"><span class="label">${esc(p.categoria)}${p.posti > 1 ? ` · ${p.posti} vincitori` : ""}</span><b>${esc(p.etichetta)}</b>
+    <div class="pc-t"><span class="label">${esc(p.categoria)}${p.posti > 1 ? ` · ${p.posti} vincitori` : ""}</span><b>${esc(p.etichetta)}${p.posti > 1 ? ` (x${p.posti})` : ""}</b>
       ${p.dettagli ? `<p>${esc(p.dettagli)}</p>` : ""}<span class="aiuto">${esc(p.offerto)}</span>
       <ul class="vincitori">${p.vincitori.length ? p.vincitori.map((v) => `<li${u && v.id === u.id ? ' class="io"' : ""}>${esc(v.nome)}${v.aiutante ? SEGNO() : ""}</li>`).join("") : `<li class="nessuno">Nessun vincitore</li>`}</ul>
     </div></div>`;
@@ -1239,7 +1239,7 @@ async function riempiEstrazioni() {
     return `<div class="dono">
       <div class="dono-t"><b>Giorno ${g.n} <span class="aiuto">${GG[new Date(g.data + "T12:00:00Z").getUTCDay()]} ${dataBreve(g.data)}</span></b><span class="fila">${pill(c, t)}</span></div>
       <p class="aiuto">${g.partecipanti} ${g.partecipanti === 1 ? "partecipante" : "partecipanti"}${g.di_prova ? ` (+ ${g.di_prova} con account di prova, che non conta)` : ""} · ${g.posti} ${g.posti === 1 ? "premio" : "premi"} in palio${g.eseguita_at ? ` · estratta il ${new Date(g.eseguita_at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} (${esc(g.eseguita_da)})` : ""}</p>
-      ${g.premi.length ? `<ul class="ass-lista vinc-staff">${g.premi.map((p) => `<li><b>${esc(p.etichetta)}</b>
+      ${g.premi.length ? `<ul class="ass-lista vinc-staff">${g.premi.map((p) => `<li><b>${esc(p.etichetta)}${p.posti > 1 ? ` (x${p.posti})` : ""}</b>
         ${p.vincitori.length ? `<ul>${p.vincitori.map((v) => `<li><span>${esc(v.nome)} <span class="aiuto">@${esc(v.username || "")}</span></span>${v.consegnato === 1 ? pill("ok", "Consegnato") : `<button class="btn quieto piccolo" data-act="riestrai-uno" data-id="${v.vincita}" data-nome="${esc(v.nome)}">Rinuncia: riestrai</button>`}</li>`).join("")}</ul>` : " → <i>nessun vincitore</i>"}</li>`).join("")}</ul>` : ""}
       ${g.log.some((l) => l.startsWith("Rinuncia")) ? `<p class="aiuto">${g.log.filter((l) => l.startsWith("Rinuncia")).map(esc).join("<br>")}</p>` : ""}
       ${g.log.some((l) => l.startsWith("Nessun")) ? `<p class="aiuto" style="color:var(--warn)">${g.log.filter((l) => l.startsWith("Nessun")).map(esc).join("<br>")}</p>` : ""}
@@ -2020,3 +2020,25 @@ document.addEventListener("submit", (e) => {
   riempiRegistro();
 });
 document.addEventListener("click", (e) => { if (e.target.closest('[data-act="reg-altre"]')) riempiRegistro(true); });
+
+// Aggiornamento automatico dopo mezzanotte (ora italiana): si apre la busta nuova e arrivano i vincitori di ieri.
+// Si aggiorna subito al cambio di data, poi di nuovo dopo 2 e 6 minuti (l'estrazione può metterci un attimo).
+// Non tocca le pagine dove si sta scrivendo (area staff, profilo) né un campo con il cursore dentro.
+const dataRoma = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
+let giornoVisto = dataRoma();
+async function aggiornaMezzanotte() {
+  if (!S.dati || ["staff", "profilo"].includes(S.vista)) return;
+  const a = document.activeElement;
+  if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return;
+  try { await carica(); } catch {}
+}
+function controllaGiorno() {
+  const g = dataRoma();
+  if (g === giornoVisto) return;
+  giornoVisto = g;
+  aggiornaMezzanotte();
+  setTimeout(aggiornaMezzanotte, 2 * 60000);
+  setTimeout(aggiornaMezzanotte, 6 * 60000);
+}
+setInterval(controllaGiorno, 20000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) controllaGiorno(); });

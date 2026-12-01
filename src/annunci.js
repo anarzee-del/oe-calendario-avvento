@@ -154,7 +154,7 @@ function msgVincitori(env, ed, d, premi) {
   const ids = new Set();
   const righe = premi.map((p) => {
     const chi = p.vincitori.map((x) => { ids.add(x.id); return `<@${x.id}>`; });
-    return `**${p.etichetta}** (${p.categoria}): ${chi.length ? chi.join(", ") : "nessun vincitore"}`;
+    return `${p.posti > 1 ? `${p.posti}x ` : ""}**${p.etichetta}** (${p.categoria}): ${chi.length ? chi.join(", ") : "nessun vincitore"}`;
   });
   if (!righe.length) return null;
   const v = { data: dataLunga(d.data), vincitori: righe.join("\n"), consegna_da: senzaGiorno(ed.consegna_da), consegna_a: senzaGiorno(ed.consegna_a), link_albo: `${env.BASE_URL}/#albo`, link: url };
@@ -198,7 +198,7 @@ function esempio(env, ed) {
   return {
     data: dataLunga(d0), capitolo: "Titolo del capitolo", in_palio: "Mount ×2 · GIL", offerti_da: "Altea Skysinger, Iname Naname e un aiutante anonimo",
     biglietti: ed.biglietti_sfida || 3,
-    vincitori: "**Nome del premio** (Mount): Nome Cognome, Nome Cognome\n**500.000 GIL** (GIL): Nome Cognome",
+    vincitori: "2x **Nome del premio** (Mount): Nome Cognome, Nome Cognome\n**500.000 GIL** (GIL): Nome Cognome",
     consegna_da: senzaGiorno(ed.consegna_da || "2027-01-02"), consegna_a: senzaGiorno(ed.consegna_a || "2027-01-15"),
     lettere: 100, biscotti: 50, apre_il: dataLunga(addDays(ed.fine || "2026-12-25", 1)), lettere_albero: "le 12 lettere",
     link: env.BASE_URL, link_albo: `${env.BASE_URL}/#albo`,
