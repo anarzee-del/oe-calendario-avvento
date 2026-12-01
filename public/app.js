@@ -63,6 +63,8 @@ const msgPartecipa = (base, r) => S.dati.utente?.free_trial
 // il primo del mese si scrive con l'ordinale: "1° dicembre"
 const primo = (t) => t.replace(/^1 /, "1° ");
 const dataLunga = (iso) => primo(new Date(iso + "T12:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "long", timeZone: "UTC" }));
+// "(ma non prima del 26 dicembre)" quando il capitolo bonus si apre a fine calendario
+const nonPrima = (b) => { if (b?.modo !== "fine" || !S.dati?.edizione?.fine) return ""; const d = new Date(S.dati.edizione.fine + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); return ` (ma non prima del ${dataLunga(d.toISOString().slice(0, 10))})`; };
 const dataBreve = (iso) => primo(new Date(iso + "T12:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "UTC" }));
 const giorniTra = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 86400000);
 const paragrafi = (t) => String(t || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
@@ -167,7 +169,7 @@ function bustaBonus() {
   let nota;
   if (b.aperto) nota = b.titolo && b.titolo !== "Capitolo bonus" ? esc(b.titolo) : "Aperto! Tullio ha una storia in più per tutti.";
   else if (b.raggiunto) nota = `Traguardo raggiunto! Si apre ${giorniTra(S.dati.oggi, b.apre_il) <= 1 ? "a mezzanotte" : "il " + dataLunga(b.apre_il) + " a mezzanotte"}.`;
-  else nota = `Si apre quando la community ritrova ${b.traguardo} lettere. Ora siamo a ${S.dati.lettere}.`;
+  else nota = `Si apre quando la community ritrova ${b.traguardo} lettere${nonPrima(b)}. Ora siamo a ${S.dati.lettere}.`;
   return `<a class="bonus-busta ${b.aperto ? "aperta" : "sigillata"}" href="#bonus" aria-label="Capitolo bonus: ${esc(nota)}">
     <span class="bb-nastro">Capitolo bonus</span>
     ${fb ? `<span class="fb" aria-hidden="true"><span class="fb-in" style="display:block"><img src="${esc(fb)}" alt="" loading="lazy" style="object-position:${FP[b.fuoco] || "50%"} 50%"></span></span>` : ""}
@@ -185,7 +187,7 @@ async function vBonus() {
   catch (e) {
     const b = S.dati.bonus;
     v.innerHTML = `${torna}<div class="pannello sigillata-box"><span class="label">Capitolo bonus</span>
-      <h2>Questa lettera è ancora sigillata</h2><p style="color:var(--muted)">${b?.raggiunto ? `La community ha raggiunto il traguardo: si apre il ${dataLunga(b.apre_il)} a mezzanotte.` : `Si apre quando la community ritrova ${b?.traguardo || ""} lettere. Ogni partecipazione è una lettera: ora siamo a ${S.dati.lettere}.`}</p></div>`;
+      <h2>Questa lettera è ancora sigillata</h2><p style="color:var(--muted)">${b?.raggiunto ? `La community ha raggiunto il traguardo: si apre il ${dataLunga(b.apre_il)} a mezzanotte.` : `Si apre quando la community ritrova ${b?.traguardo || ""} lettere${nonPrima(b)}. Ogni partecipazione è una lettera: ora siamo a ${S.dati.lettere}.`}</p></div>`;
     return;
   }
   if (S.vista !== "bonus") return;

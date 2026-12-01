@@ -388,7 +388,7 @@ async function stato(env, url, user, ed, ctx) {
   const sb = chiuso ? null : statoBonus(ed, oggi);
   if (sb) {
     const row0 = results.find((x) => x.n === 0) || {};
-    bonus = { traguardo: sb.traguardo, raggiunto: sb.raggiunto, apre_il: sb.apre_il, aperto: sb.aperto };
+    bonus = { traguardo: sb.traguardo, modo: sb.modo, raggiunto: sb.raggiunto, apre_il: sb.apre_il, aperto: sb.aperto };
     if (sb.aperto || isAdmin) {
       bonus.titolo = row0.titolo || "";
       if (row0.img_ver) bonus.francobollo = `/api/img/0/thumb?v=${row0.img_ver}`;
