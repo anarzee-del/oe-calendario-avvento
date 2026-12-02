@@ -456,7 +456,8 @@ function domandaSfida(g, interattiva) {
     <p class="domanda">${esc(g.domanda || "La domanda della sfida comparirà qui.")}</p>
     ${interattiva
       ? `<div class="scelte">${ris.map(([r, i]) => `<label class="scelta" for="r${i}"><input type="radio" name="r" id="r${i}" value="${i}"> ${esc(r)}</label>`).join("")}</div>`
-      : `<div class="scelte">${ris.map(([r, i]) => `<div class="scelta" style="cursor:default">${g.giusta === i ? ICO.spunta : ""} ${esc(r)}${g.mia?.risposta === i ? ` <span class="aiuto">· la tua risposta</span>` : ""}</div>`).join("")}</div>`}
+      : `<div class="scelte">${ris.map(([r, i]) => `<div class="scelta${g.giusta === i ? " giusta" : g.giusta != null && g.mia?.risposta === i ? " sbagliata" : ""}" style="cursor:default">${g.giusta === i ? ICO.spunta : ""} ${esc(r)}${g.mia?.risposta === i ? ` <span class="aiuto">· la tua risposta</span>` : ""}</div>`).join("")}</div>
+        ${g.giusta != null && g.risposte?.[g.giusta] ? `<p class="esito-sfida">Risposta giusta: <b>${esc(g.risposte[g.giusta])}</b>${g.mia?.risposta != null ? (g.mia.risposta === g.giusta ? " · <b>hai indovinato!</b>" : " · questa volta non hai indovinato") : ""}</p>` : ""}`}
   </div>`;
 }
 

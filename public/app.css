@@ -362,3 +362,8 @@ video.video-bonus{width:100%;max-width:100%;height:auto;aspect-ratio:16/9;backgr
 .reg-vuoto{padding:18px;color:var(--muted)}
 #reg-altre{margin-top:12px;text-align:center}
 @media (max-width:560px){.reg-riga{grid-template-columns:1fr}.reg-riga time{grid-row:auto}}
+/* sfida chiusa: risposta giusta in evidenza */
+.scelta.giusta{border-color:var(--ok, #2E7D4F);background:color-mix(in srgb,var(--ok, #2E7D4F) 12%,transparent);font-weight:600}
+.scelta.giusta svg{color:var(--ok, #2E7D4F)}
+.scelta.sbagliata{border-color:var(--err);border-style:dashed}
+.esito-sfida{margin:10px 0 0;font-size:15px;line-height:1.45}
