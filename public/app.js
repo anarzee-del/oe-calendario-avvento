@@ -64,7 +64,7 @@ const msgPartecipa = (base, r) => S.dati.utente?.free_trial
 const primo = (t) => t.replace(/^1 /, "1° ");
 const dataLunga = (iso) => primo(new Date(iso + "T12:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "long", timeZone: "UTC" }));
 // "(ma non prima del 26 dicembre)" quando il capitolo bonus si apre a fine calendario
-const nonPrima = (b) => { if (b?.modo !== "fine" || !S.dati?.edizione?.fine) return ""; const d = new Date(S.dati.edizione.fine + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); return ` (ma non prima del ${dataLunga(d.toISOString().slice(0, 10))})`; };
+const nonPrima = (b) => { if (!["fine", "sempre"].includes(b?.modo) || !S.dati?.edizione?.fine) return ""; const d = new Date(S.dati.edizione.fine + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); return ` (ma non prima del ${dataLunga(d.toISOString().slice(0, 10))})`; };
 const tappaBonusC = (tappe) => tappe.find((t) => t.bonus) || tappe[tappe.length - 1];
 const dataBreve = (iso) => primo(new Date(iso + "T12:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "UTC" }));
 const giorniTra = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 86400000);
@@ -146,10 +146,13 @@ function renderTesta() {
   const c = $("#contatore");
   if (d.chiuso || !ed.tappe?.length) { c.hidden = true; }
   else {
-    const tappe = ed.tappe, max = tappe[tappe.length - 1].s, pct = Math.min(100, (d.lettere / max) * 100);
+    // la barra è divisa in parti uguali, una per tappa, così le tacche cadono sotto le scritte dei traguardi
+    const tappe = ed.tappe, max = tappe[tappe.length - 1].s, nt = tappe.length;
+    const k = tappe.findIndex((t) => d.lettere < t.s);
+    const pct = k < 0 ? 100 : ((k + (d.lettere - (k ? tappe[k - 1].s : 0)) / (tappe[k].s - (k ? tappe[k - 1].s : 0))) / nt) * 100;
     c.hidden = false;
     c.innerHTML = `<div class="riga"><span>Lettere ritrovate dalla community</span><b class="num">${d.lettere.toLocaleString("it-IT")} / ${max.toLocaleString("it-IT")}</b></div>
-      <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${d.lettere}" aria-label="Lettere ritrovate"><i style="width:${pct}%"></i>${tappe.slice(0, -1).map((t) => `<span class="tacca" style="left:${(t.s / max) * 100}%"></span>`).join("")}</div>
+      <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${d.lettere}" aria-label="Lettere ritrovate"><i style="width:${pct}%"></i>${tappe.slice(0, -1).map((t, i) => `<span class="tacca" style="left:${((i + 1) / nt) * 100}%"></span>`).join("")}</div>
       <div class="tappe" style="grid-template-columns:repeat(${tappe.length},minmax(0,1fr))">${tappe.map((t) => `<div class="tappa ${d.lettere >= t.s ? "ok" : ""}"><b>${t.s} lettere</b><span>+${t.b} Biscotti ai partecipanti${t === tappaBonusC(tappe) ? " e capitolo bonus" : ""}</span></div>`).join("")}</div>`;
   }
 
@@ -601,7 +604,7 @@ function listaGiorni() {
     return `<div class="giorno-card bonus">
       <span class="gn">★<small>Bonus</small></span>
       <span class="mini">${b.img_ver ? `<img src="/api/img/0/thumb?v=${b.img_ver}" alt="" loading="lazy">` : ""}</span>
-      <span class="gt"><b>${esc(b.titolo || "Capitolo bonus")}</b><span class="fila">${pill(c, t)}${pill(c2, t2)}</span><span class="aiuto">${b.lettere ?? 0} lettere su ${b.traguardo} · ${b.modo === "fine" ? `si apre il ${dataBreve(addGiorno(S.dati.edizione.fine))}` : "si apre la mezzanotte dopo il traguardo"}</span></span>
+      <span class="gt"><b>${esc(b.titolo || "Capitolo bonus")}</b><span class="fila">${pill(c, t)}${pill(c2, t2)}</span><span class="aiuto">${b.lettere ?? 0} lettere su ${b.traguardo} · ${b.modo === "sempre" ? `si apre il ${dataBreve(addGiorno(S.dati.edizione.fine))} per tutti` : b.modo === "fine" ? `si apre il ${dataBreve(addGiorno(S.dati.edizione.fine))}` : "si apre la mezzanotte dopo il traguardo"}</span></span>
       <button class="btn sec" data-staffday="0">Modifica</button></div>`;
   })() : ""}</div>`;
 }
@@ -701,8 +704,9 @@ function pannelloBonus(b) {
     <h3 style="font-size:22px">Quando si apre</h3>
     <p class="sub" style="margin:0">${stato}</p>
     <div class="campo" style="margin:0"><label for="b-modo">Si apre…</label><select id="b-modo" data-act-change="bonus-modo">
-      <option value="dopo" ${b.modo !== "fine" ? "selected" : ""}>la mezzanotte dopo il traguardo</option>
-      <option value="fine" ${b.modo === "fine" ? "selected" : ""}>il giorno dopo l'ultima busta (${dataLunga(addGiorno(S.dati.edizione.fine))})</option>
+      <option value="dopo" ${!["fine", "sempre"].includes(b.modo) ? "selected" : ""}>la mezzanotte dopo il traguardo</option>
+      <option value="fine" ${b.modo === "fine" ? "selected" : ""}>il giorno dopo l'ultima busta (${dataLunga(addGiorno(S.dati.edizione.fine))}), se il traguardo è raggiunto</option>
+      <option value="sempre" ${b.modo === "sempre" ? "selected" : ""}>il ${dataLunga(addGiorno(S.dati.edizione.fine))} per tutti, anche senza traguardo</option>
     </select><span class="aiuto">Si salva da sola. Il traguardo è l'ultimo di Testi, date e regole. I Biscotti del traguardo valgono comunque da subito.</span></div>
     <div class="fila">${b.forzato
       ? `<button type="button" class="btn quieto pericolo-testo" data-act="bonus-forza" data-v="0">Richiudi (torna alla regola del traguardo)</button>`

@@ -207,7 +207,7 @@ async function route(req, env, url, user, ed, ctx) {
     if (p === "/api/admin/bonus" && m === "PUT") {
       const b = await readJson(req);
       if (!b) return err(400, "Dati non validi");
-      if ("modo" in b) await env.DB.prepare("UPDATE editions SET bonus_modo=? WHERE year=?").bind(b.modo === "fine" ? "fine" : "dopo", ed.year).run();
+      if ("modo" in b) await env.DB.prepare("UPDATE editions SET bonus_modo=? WHERE year=?").bind(["fine", "sempre"].includes(b.modo) ? b.modo : "dopo", ed.year).run();
       if ("forzato" in b) {
         await env.DB.prepare("UPDATE editions SET bonus_forzato=? WHERE year=?").bind(b.forzato ? 1 : 0, ed.year).run();
         ed.bonus_forzato = b.forzato ? 1 : 0;
