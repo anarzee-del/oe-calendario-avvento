@@ -6,9 +6,12 @@ import { addDays } from "./time.js";
 
 export const BONUS = 0;
 
+// La tappa che sblocca il capitolo bonus: quella segnata dallo staff, altrimenti l'ultima (le altre danno solo Biscotti)
+export const tappaBonus = (tappe) => tappe.find((t) => t.bonus) || tappe[tappe.length - 1];
+
 export function statoBonus(ed, oggi) {
   const tappe = JSON.parse(ed.tappe || "[]");
-  const ultima = tappe[tappe.length - 1];
+  const ultima = tappaBonus(tappe);
   if (!ultima) return null;
   const modo = ed.bonus_modo === "fine" ? "fine" : "dopo";
   // con una data simulata precedente al traguardo, il traguardo non risulta ancora raggiunto
@@ -24,7 +27,7 @@ export function statoBonus(ed, oggi) {
 export async function segnaTraguardo(env, ed, lettere, giorno) {
   if (ed.bonus_raggiunto) return false;
   const tappe = JSON.parse(ed.tappe || "[]");
-  const ultima = tappe[tappe.length - 1];
+  const ultima = tappaBonus(tappe);
   if (!ultima || lettere < ultima.s) return false;
   const r = await env.DB.prepare("UPDATE editions SET bonus_raggiunto=? WHERE year=? AND bonus_raggiunto IS NULL").bind(giorno, ed.year).run();
   if (r.meta?.changes) ed.bonus_raggiunto = giorno;

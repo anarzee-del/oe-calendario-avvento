@@ -312,9 +312,12 @@ async function route(req, env, url, user, ed, ctx) {
       const biglietti = Math.max(1, Math.min(10, Number(b.biglietti_sfida) | 0 || ed.biglietti_sfida || 3));
       const biscotti = Math.max(0, Math.min(10000, Number.isFinite(Number(b.biscotti_partecipazione)) ? Number(b.biscotti_partecipazione) | 0 : ed.biscotti_partecipazione));
       const tappe = Array.isArray(b.tappe)
-        ? b.tappe.slice(0, 5).map((t) => ({ s: Math.max(1, Math.min(100000, Number(t.s) | 0)), b: Math.max(0, Math.min(100000, Number(t.b) | 0)) }))
+        ? b.tappe.slice(0, 5).map((t) => ({ s: Math.max(1, Math.min(100000, Number(t.s) | 0)), b: Math.max(0, Math.min(100000, Number(t.b) | 0)), ...(t.bonus ? { bonus: true } : {}) }))
           .sort((a, c) => a.s - c.s)
         : [];
+      // una sola tappa sblocca il capitolo bonus
+      let conBonus = false;
+      for (const t of tappe) { if (t.bonus && !conBonus) conBonus = true; else delete t.bonus; }
       const stmts = [env.DB.prepare(
         `UPDATE editions SET inizio=?, fine=?, consegna_da=?, consegna_a=?, titolo=?, sottotitolo=?, marchio=?, intro=?,
          come_funziona=?, regolamento=?, tappe=?, donazioni_da=?, donazioni_fino=?, aiutanti_intro=?,

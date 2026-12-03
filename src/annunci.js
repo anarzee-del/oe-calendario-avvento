@@ -4,7 +4,7 @@
 import { editionDays, romeNow, addDays, weekday } from "./time.js";
 import { premiEstratti, contaLettere } from "./gioco.js";
 import { assegnazioniPerGiorno, inPalio, donatoriPalio } from "./donazioni.js";
-import { statoBonus } from "./bonus.js";
+import { tappaBonus, statoBonus } from "./bonus.js";
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
@@ -229,7 +229,7 @@ export async function giroAnnunci(env, ed, oggi = romeNow().date) {
   if (tappe.length) {
     const lettere = await contaLettere(env, ed.year);
     for (const [i, t] of tappe.entries()) {
-      if (lettere >= t.s && (await annuncia(env, ed.year, `tappa-${t.s}`, msgTraguardo(env, ed, t, i === tappe.length - 1, oggi)))) fatti.push(`tappa-${t.s}`);
+      if (lettere >= t.s && (await annuncia(env, ed.year, `tappa-${t.s}`, msgTraguardo(env, ed, t, t === tappaBonus(tappe), oggi)))) fatti.push(`tappa-${t.s}`);
     }
   }
 

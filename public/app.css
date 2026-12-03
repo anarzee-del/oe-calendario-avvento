@@ -367,3 +367,10 @@ video.video-bonus{width:100%;max-width:100%;height:auto;aspect-ratio:16/9;backgr
 .scelta.giusta svg{color:var(--ok, #2E7D4F)}
 .scelta.sbagliata{border-color:var(--err);border-style:dashed}
 .esito-sfida{margin:10px 0 0;font-size:15px;line-height:1.45}
+.tb-bonus{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:14px;min-height:36px;cursor:pointer;margin-top:-4px}
+.tb-bonus input{width:18px;height:18px;accent-color:var(--primary)}
+/* traguardi: testo non giustificato; con 4 tappe su telefono vanno su 2 righe */
+.tappa span{text-align:right;hyphens:none;line-height:1.35}
+@media (max-width:560px){.tappe[style*="repeat(4"]{grid-template-columns:repeat(2,minmax(0,1fr)) !important;row-gap:12px}}
+.tappa-ed{padding-bottom:12px;border-bottom:1px solid var(--line)}
+.tappa-ed:last-child{border-bottom:0}

@@ -65,6 +65,7 @@ const primo = (t) => t.replace(/^1 /, "1° ");
 const dataLunga = (iso) => primo(new Date(iso + "T12:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "long", timeZone: "UTC" }));
 // "(ma non prima del 26 dicembre)" quando il capitolo bonus si apre a fine calendario
 const nonPrima = (b) => { if (b?.modo !== "fine" || !S.dati?.edizione?.fine) return ""; const d = new Date(S.dati.edizione.fine + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); return ` (ma non prima del ${dataLunga(d.toISOString().slice(0, 10))})`; };
+const tappaBonusC = (tappe) => tappe.find((t) => t.bonus) || tappe[tappe.length - 1];
 const dataBreve = (iso) => primo(new Date(iso + "T12:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "UTC" }));
 const giorniTra = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 86400000);
 const paragrafi = (t) => String(t || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
@@ -149,7 +150,7 @@ function renderTesta() {
     c.hidden = false;
     c.innerHTML = `<div class="riga"><span>Lettere ritrovate dalla community</span><b class="num">${d.lettere.toLocaleString("it-IT")} / ${max.toLocaleString("it-IT")}</b></div>
       <div class="barra" role="progressbar" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${d.lettere}" aria-label="Lettere ritrovate"><i style="width:${pct}%"></i>${tappe.slice(0, -1).map((t) => `<span class="tacca" style="left:${(t.s / max) * 100}%"></span>`).join("")}</div>
-      <div class="tappe" style="grid-template-columns:repeat(${tappe.length},minmax(0,1fr))">${tappe.map((t, i) => `<div class="tappa ${d.lettere >= t.s ? "ok" : ""}"><b>${t.s} lettere</b><span>+${t.b} Biscotti ai partecipanti${i === tappe.length - 1 ? " e capitolo bonus" : ""}</span></div>`).join("")}</div>`;
+      <div class="tappe" style="grid-template-columns:repeat(${tappe.length},minmax(0,1fr))">${tappe.map((t) => `<div class="tappa ${d.lettere >= t.s ? "ok" : ""}"><b>${t.s} lettere</b><span>+${t.b} Biscotti ai partecipanti${t === tappaBonusC(tappe) ? " e capitolo bonus" : ""}</span></div>`).join("")}</div>`;
   }
 
   // barra anteprima staff
@@ -713,7 +714,8 @@ function pannelloBonus(b) {
 function formTesti() {
   const ed = S.dati.edizione;
   const tappe = [...ed.tappe];
-  while (tappe.length < 3) tappe.push({ s: "", b: "" });
+  const tb = tappaBonusC(tappe);
+  while (tappe.length < 4) tappe.push({ s: "", b: "" });
   const d = (id, l, v) => `<div class="campo"><label for="${id}">${l}</label><input type="date" id="${id}" value="${esc(v)}"></div>`;
   return `<h2>Testi e date</h2><p class="intro">Le informazioni dell'edizione ${ed.anno}. Gli orari restano fissi: apertura 00:01, chiusura 23:59, estrazione alle 00:00.</p>
   <form id="form-testi">
@@ -726,8 +728,8 @@ function formTesti() {
       <div class="campo"><label for="t-sotto">Sottotitolo</label><input type="text" id="t-sotto" maxlength="120" value="${esc(ed.sottotitolo)}"></div>
       <div class="campo"><label for="t-intro">Introduzione</label><textarea id="t-intro" maxlength="600">${esc(ed.intro)}</textarea></div></div>
     <div class="pannello" style="margin-top:16px"><h3 style="font-size:22px;margin-bottom:10px">Traguardi della community</h3>
-      <div class="tappe-ed">${tappe.map((t, i) => `<div class="tappa-ed"><div class="campo"><label for="ts${i}">Tappa ${i + 1}: lettere</label><input type="number" min="1" id="ts${i}" value="${esc(t.s)}"></div><div class="campo"><label for="tb${i}">Biscotti ai partecipanti</label><input type="number" min="0" id="tb${i}" value="${esc(t.b)}"></div></div>`).join("")}</div>
-      <p class="aiuto">L'ultima tappa è il traguardo finale e sblocca il capitolo bonus. Lascia vuota una riga per toglierla.</p></div>
+      <div class="tappe-ed">${tappe.map((t, i) => `<div class="tappa-ed"><div class="campo"><label for="ts${i}">Tappa ${i + 1}: lettere</label><input type="number" min="1" id="ts${i}" value="${esc(t.s)}"></div><div class="campo"><label for="tb${i}">Biscotti ai partecipanti</label><input type="number" min="0" id="tb${i}" value="${esc(t.b)}"></div><label class="tb-bonus"><input type="radio" name="tappa-bonus" value="${i}" ${t === tb ? "checked" : ""}> Sblocca il capitolo bonus</label></div>`).join("")}</div>
+      <p class="aiuto">Scegli quale tappa sblocca il capitolo bonus: le altre danno solo i Biscotti (si possono aggiungere traguardi extra dopo quello del bonus). Lascia vuota una riga per toglierla.</p></div>
     <div class="pannello" style="margin-top:16px"><h3 style="font-size:22px;margin-bottom:10px">Regole delle estrazioni</h3>
       <div class="due">
         <div class="campo"><label for="t-tetto">Premi massimi a persona</label><input type="number" id="t-tetto" min="1" max="25" value="${esc(ed.tetto)}"><span class="aiuto">In tutto il calendario.</span></div>
@@ -912,7 +914,8 @@ document.addEventListener("submit", async (e) => {
     catch (err) { toast(err.message); }
   }
   if (f.id === "form-testi") {
-    const tappe = [0, 1, 2].map((i) => ({ s: $("#ts" + i).value, b: $("#tb" + i).value })).filter((t) => t.s !== "");
+    const scelta = Number(document.querySelector("input[name=tappa-bonus]:checked")?.value ?? -1);
+    const tappe = [0, 1, 2, 3].map((i) => ({ s: $("#ts" + i).value, b: $("#tb" + i).value, ...(i === scelta ? { bonus: true } : {}) })).filter((t) => t.s !== "");
     const body = {
       inizio: $("#t-inizio").value, fine: $("#t-fine").value, consegna_da: $("#t-cda").value, consegna_a: $("#t-ca").value,
       marchio: $("#t-marchio").value, titolo: $("#t-titolo").value, sottotitolo: $("#t-sotto").value, intro: $("#t-intro").value,
