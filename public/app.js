@@ -1506,38 +1506,66 @@ function larghezzaAlbero(y) {
 function semeCasuale(seed) { let x = seed >>> 0 || 1; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); }
 function hashTesto(t) { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); }
 
-// Posti per n buste: righe orizzontali dentro la sagoma, il più grandi possibile.
-function postiLettere(n) {
+// Dentro la sagoma? Esclude le "tacche" tra i festoni in fondo a ogni palco e lascia un piccolo margine dal bordo.
+function dentroAlbero(x, y) {
+  let w = -1;
+  for (const [t, b, hw] of PALCHI) if (y >= t && y <= b - 3.6) w = Math.max(w, hw * (y - t) / (b - t));
+  return Math.abs(x - 50) <= w - 0.8;
+}
+// La busta (larga d, alta d·0,75, appesa: sporge 30% sopra e 70% sotto il punto, ruotata fino a ±9°) sta tutta dentro?
+function bustaDentro(x, y, d) {
+  const h = d * 0.75, mx = d * 0.58, top = y - h * 0.34, bot = y + h * 0.74;
+  for (const [px, py] of [[x - mx, top], [x + mx, top], [x - mx, bot], [x + mx, bot], [x, top - d * 0.15], [x - mx, y], [x + mx, y]])
+    if (!dentroAlbero(px, py)) return false;
+  return true;
+}
+// Posti per n buste: griglia sfalsata dentro la sagoma, con buste il più grandi possibile
+// (mai più piccole di dMin, la misura minima che si riesce a toccare sullo schermo).
+function postiLettere(n, dMin = 4) {
   if (!n) return { posti: [], dim: 0 };
-  for (let s = 15; s >= 4; s -= 0.25) {
-    const righe = [];
-    for (let y = 20; y <= 95; y += s * 0.82) {
-      const w = larghezzaAlbero(y) - s * 0.55;
-      const cap = Math.max(0, Math.floor((2 * w) / s) + 1);
-      if (cap > 0 && w > 0) righe.push({ y, w, cap });
+  const prova = (d) => {
+    const cand = [];
+    let riga = 0;
+    for (let y = 16; y <= 98; y += d * 0.95, riga++) {
+      const passo = d * 1.22, off = riga % 2 ? passo / 2 : 0;
+      for (let x = 50 - 48 + off; x <= 98; x += passo) if (bustaDentro(x, y, d)) cand.push({ x, y });
     }
-    const tot = righe.reduce((a, r) => a + r.cap, 0);
-    if (tot < n) continue;
-    // distribuisce le buste sulle righe in proporzione allo spazio
-    const quote = righe.map((r) => (n * r.cap) / tot);
-    const conta = quote.map((q, i) => Math.min(righe[i].cap, Math.floor(q)));
-    let resto = n - conta.reduce((a, b) => a + b, 0);
-    const ordine = quote.map((q, i) => [q - Math.floor(q), i]).sort((a, b) => b[0] - a[0]);
-    for (let k = 0; resto > 0; k = (k + 1) % ordine.length) { const i = ordine[k][1]; if (conta[i] < righe[i].cap) { conta[i]++; resto--; } }
-    const rnd = semeCasuale(n * 7919);
-    const posti = [];
-    righe.forEach((r, i) => {
-      const c = conta[i]; if (!c) return;
-      for (let j = 0; j < c; j++) {
-        const x = c === 1 ? 50 : 50 - r.w + (2 * r.w * j) / (c - 1);
-        posti.push({ x: x + (rnd() - 0.5) * s * 0.18, y: r.y + (rnd() - 0.5) * s * 0.16, r: Math.round((rnd() - 0.5) * 18) });
-      }
-    });
-    // mescola i posti così le lettere non seguono l'ordine di arrivo
-    for (let i = posti.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [posti[i], posti[j]] = [posti[j], posti[i]]; }
-    return { posti, dim: Math.min(s * 0.8, 12) };
+    return cand;
+  };
+  let d = Math.min(14, 60 / Math.sqrt(n)), cand = prova(d);
+  // un po' più posti del necessario, così le buste si spargono in modo naturale invece di formare una griglia piena
+  while (cand.length < Math.ceil(n * 1.35) && d > dMin) { d = Math.max(dMin, d - 0.25); cand = prova(d); }
+  if (cand.length < n) { d = Math.max(dMin, d); cand = prova(d); }
+  // se proprio non bastano, le ultime si appendono sui posti già usati, un po' spostate
+  const rnd = semeCasuale(n * 7919);
+  const scelti = [];
+  if (cand.length >= n) {
+    // sceglie n posti distribuiti su tutto l'albero (dall'alto in basso, non tutti in cima)
+    const r0 = semeCasuale(n * 104729), mesc = cand.map((c) => [r0(), c]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    scelti.push(...mesc.slice(0, n));
+  } else {
+    for (let i = 0; i < n; i++) scelti.push(cand[i % Math.max(1, cand.length)] || { x: 50, y: 60 });
   }
-  return { posti: [], dim: 0 };
+  const posti = scelti.map((p) => {
+    // piccolo spostamento casuale, ma solo se la busta resta dentro
+    let q = p;
+    for (let k = 0; k < 4; k++) {
+      const t = { x: p.x + (rnd() - 0.5) * d * 0.25, y: p.y + (rnd() - 0.5) * d * 0.2 };
+      if (bustaDentro(t.x, t.y, d)) { q = t; break; }
+    }
+    return { x: q.x, y: q.y, r: Math.round((rnd() - 0.5) * 14), dur: (3.2 + rnd() * 2.4).toFixed(2), rit: (rnd() * -4).toFixed(2) };
+  });
+  // mescola i posti così le lettere non seguono l'ordine di arrivo
+  for (let i = posti.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [posti[i], posti[j]] = [posti[j], posti[i]]; }
+  return { posti, dim: d };
+}
+
+// Fiocchi di neve che scendono davanti all'albero (solo decorazione)
+function neveScena(n = 26) {
+  const rnd = semeCasuale(77);
+  let h = "";
+  for (let i = 0; i < n; i++) h += `<i style="left:${(rnd() * 100).toFixed(1)}%;--s:${(2 + rnd() * 4).toFixed(1)}px;--d:${(7 + rnd() * 9).toFixed(1)}s;--r:${(-rnd() * 16).toFixed(1)}s;--x:${((rnd() - 0.5) * 40).toFixed(0)}px"></i>`;
+  return `<div class="neve-scena" aria-hidden="true">${h}</div>`;
 }
 
 function svgAlbero() {
@@ -1591,12 +1619,14 @@ async function vPosta() {
   const posta = a.posta;
   S.posta = { anno, posta, chiavi: posta.map((x) => hashTesto(x.nome + "\u0000" + x.testo)), aperta: -1 };
   const lette = letteLeggi(anno);
-  const { posti, dim } = postiLettere(posta.length);
+  // misura minima toccabile: 22 px sulla larghezza reale dell'albero
+  const largo = Math.min(680, (v.clientWidth || 360) - 16);
+  const { posti, dim } = postiLettere(posta.length, Math.min(9, (22 / largo) * 100));
   const buste = posta.map((x, i) => {
     const p = posti[i];
-    return `<button type="button" class="lettera ${lette.has(S.posta.chiavi[i]) ? "letta" : ""}" data-lettera="${i}"
-      style="left:${p.x}%;top:${(p.y / 120) * 100}%;width:${dim}%;--r:${p.r}deg;--c:${i % 4}"
-      aria-label="Lettera di ${esc(x.nome)}">${SVG_BUSTA}</button>`;
+    return `<button type="button" class="busta-albero ${lette.has(S.posta.chiavi[i]) ? "letta" : ""}" data-lettera="${i}"
+      style="left:${p.x.toFixed(2)}%;top:${((p.y / 120) * 100).toFixed(2)}%;width:${dim.toFixed(2)}%;--r:${p.r}deg;--c:${i % 4};--dur:${p.dur}s;--rit:${p.rit}s;--i:${Math.min(i, 40)}"
+      aria-label="Lettera di ${esc(x.nome)}"><span class="oscilla">${SVG_BUSTA}</span></button>`;
   }).join("");
   const anteprima = !a.pubblicata ? `<div class="avviso"><span class="stato">Anteprima</span><p><b>Solo lo staff vede l'albero adesso.</b> I giocatori lo vedranno dal ${dataLunga(a.pubblici_dal)}, con i messaggi approvati a quel momento.</p></div>` : "";
   v.innerHTML = `${indietro}${anteprima}
@@ -1604,7 +1634,7 @@ async function vPosta() {
     <h2>La posta di Tullio</h2>
     <p class="intro">${posta.length ? `Tullio, portavoce di Our Elysion, ha appeso all'albero ${posta.length === 1 ? "la lettera che gli avete affidato" : `le ${posta.length} lettere che gli avete affidato`}. Tocca una busta per leggerla.` : "Quest'anno la sacca di Tullio è rimasta vuota."}</p>
     ${posta.length ? `<p class="aiuto" id="conta-lette"></p>` : ""}</div>
-  <div class="albero-scena"><div class="albero">${svgAlbero()}${buste}</div></div>
+  <div class="albero-scena">${neveScena()}<div class="albero">${svgAlbero()}${buste}</div></div>
   ${posta.length ? `<details class="pannello tutte-lettere"><summary><b>Leggile tutte in fila</b></summary>
     <ul class="posta-lista">${posta.map((x) => `<li><p>${esc(x.testo)}</p><span class="aiuto">${esc(x.nome)}${x.aiutante ? SEGNO() : ""}</span></li>`).join("")}</ul></details>` : ""}
   <dialog class="foglio-lettera" id="foglio-lettera" aria-labelledby="fl-chi">
@@ -1650,7 +1680,13 @@ function apriLettera(i) {
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-lettera]");
-  if (b) { apriLettera(Number(b.dataset.lettera)); return; }
+  if (b) {
+    if (b.classList.contains("apre")) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) { apriLettera(Number(b.dataset.lettera)); return; }
+    b.classList.add("apre"); // la busta si stacca, si avvicina e il lembo si apre
+    setTimeout(() => { apriLettera(Number(b.dataset.lettera)); b.classList.remove("apre"); }, 420);
+    return;
+  }
   const a = e.target.closest("[data-act^='lettera-']"); if (!a || !S.posta) return;
   const act = a.dataset.act;
   if (act === "lettera-chiudi") $("#foglio-lettera").close();

@@ -155,21 +155,36 @@ details.pannello summary{cursor:pointer;display:flex;gap:8px;flex-wrap:wrap;alig
 .albero-svg .luce{fill:#FCE9C6;animation:brilla 3s ease-in-out infinite}
 .albero-svg .luce.l1{fill:#F2A93B}.albero-svg .luce.l2{fill:#D3EAF5}
 @keyframes brilla{50%{opacity:.35}}
-.lettera{position:absolute;transform:translate(-50%,-30%) rotate(var(--r));transform-origin:50% -40%;aspect-ratio:4/3;padding:0;border:0;background:none;cursor:pointer;
-  filter:drop-shadow(0 1.5px 2px rgba(0,0,0,.45));transition:transform .2s ease;min-width:22px}
-.lettera svg{width:100%;height:100%;display:block;overflow:visible}
-.lettera .cordino{stroke:#E9D7B0;stroke-width:.9;fill:none;opacity:.7}
-.lettera .carta{fill:#FFF7EA;stroke:#D9C7A6;stroke-width:.6}
-.lettera .lembo{fill:none;stroke:#C9B48E;stroke-width:1}
-.lettera .ceralacca{fill:#B3261E}
-.lettera[style*="--c:1"] .ceralacca{fill:#E8962A}
-.lettera[style*="--c:2"] .ceralacca{fill:#1576AE}
-.lettera[style*="--c:3"] .carta{fill:#F1E4CC}
-.lettera:hover,.lettera:focus-visible{transform:translate(-50%,-30%) rotate(calc(var(--r) * -1)) scale(1.18);z-index:2}
-.lettera:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
-.lettera.letta .lembo{stroke:#B9A47E;stroke-dasharray:2 1.4}
-.lettera.letta .ceralacca{opacity:.35}
-.lettera.letta{filter:drop-shadow(0 1px 1px rgba(0,0,0,.35)) saturate(.8)}
+.busta-albero{position:absolute;transform:translate(-50%,-30%) rotate(var(--r));transform-origin:50% -40%;aspect-ratio:4/3;padding:0;border:0;background:none;cursor:pointer;
+  filter:drop-shadow(0 1.5px 2px rgba(0,0,0,.45));transition:transform .35s cubic-bezier(.34,1.56,.64,1),filter .25s;
+  animation:appendi .7s cubic-bezier(.34,1.4,.64,1) backwards;animation-delay:calc(var(--i) * 45ms + .15s)}
+.busta-albero .oscilla{display:block;width:100%;height:100%;transform-origin:50% -40%;animation:oscilla var(--dur,4s) ease-in-out var(--rit,0s) infinite alternate}
+.busta-albero svg{width:100%;height:100%;display:block;overflow:visible}
+.busta-albero .cordino{stroke:#E9D7B0;stroke-width:.9;fill:none;opacity:.7}
+.busta-albero .carta{fill:#FFF7EA;stroke:#D9C7A6;stroke-width:.6}
+.busta-albero .lembo{fill:none;stroke:#C9B48E;stroke-width:1;transform-origin:20px 4px;transition:transform .3s ease .08s}
+.busta-albero .ceralacca{fill:#B3261E;transform-origin:20px 17px;transition:transform .25s,opacity .25s}
+.busta-albero[style*="--c:1"] .ceralacca{fill:#E8962A}
+.busta-albero[style*="--c:2"] .ceralacca{fill:#1576AE}
+.busta-albero[style*="--c:3"] .carta{fill:#F1E4CC}
+.busta-albero:hover,.busta-albero:focus-visible{transform:translate(-50%,-34%) rotate(0deg) scale(1.22);z-index:3;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5)) brightness(1.05)}
+.busta-albero:hover .oscilla,.busta-albero:focus-visible .oscilla{animation-play-state:paused}
+.busta-albero:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+/* apertura: la busta si avvicina, il sigillo salta e il lembo si apre */
+.busta-albero.apre{transform:translate(-50%,-40%) rotate(0deg) scale(1.7);z-index:5;transition:transform .4s cubic-bezier(.2,.9,.3,1.2)}
+.busta-albero.apre .oscilla{animation:none}
+.busta-albero.apre .lembo{transform:scaleY(-1)}
+.busta-albero.apre .ceralacca{transform:scale(0);opacity:0}
+@keyframes appendi{from{opacity:0;transform:translate(-50%,-160%) rotate(calc(var(--r) * -2)) scale(.6)}60%{opacity:1}}
+@keyframes oscilla{from{transform:rotate(-3.5deg)}to{transform:rotate(3.5deg)}}
+/* neve che scende nella scena */
+.albero-scena{position:relative}
+.neve-scena{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4}
+.neve-scena i{position:absolute;top:-10px;width:var(--s);height:var(--s);border-radius:50%;background:#F4F8FB;opacity:.75;filter:blur(.4px);animation:fiocco var(--d) linear var(--r) infinite}
+@keyframes fiocco{to{transform:translate(var(--x),calc(100vh + 20px))}}
+.busta-albero.letta .lembo{stroke:#B9A47E;stroke-dasharray:2 1.4}
+.busta-albero.letta .ceralacca{opacity:.35}
+.busta-albero.letta{filter:drop-shadow(0 1px 1px rgba(0,0,0,.35)) saturate(.8)}
 .tutte-lettere{margin-top:22px}
 .tutte-lettere summary{cursor:pointer;font-family:var(--f-label)}
 .posta-lista .aiuto::before{content:"— "}
@@ -183,10 +198,10 @@ dialog.foglio-lettera::backdrop{background:rgba(10,24,36,.72)}
 .fl-azioni{display:flex;justify-content:center;gap:10px;margin-top:12px}
 .fl-azioni .btn{background:var(--surface)}
 .fl-azioni .btn:not(.sec){background:var(--primary)}
-.fl-carta.svela{animation:svela .35s ease-out}
-@keyframes svela{from{opacity:0;transform:translateY(14px) scale(.97)}}
+.fl-carta.svela{animation:svela .5s cubic-bezier(.2,.9,.3,1.15);transform-origin:50% 100%}
+@keyframes svela{from{opacity:0;transform:translateY(60px) scaleY(.4) rotateX(40deg)}60%{opacity:1}}
 .posta-invito{grid-column:1/-1;display:grid;gap:10px;justify-items:start}
-@media (prefers-reduced-motion:reduce){.albero-svg .luce,.fl-carta.svela{animation:none}.lettera{transition:none}}
+@media (prefers-reduced-motion:reduce){.albero-svg .luce,.fl-carta.svela,.busta-albero,.busta-albero .oscilla{animation:none}.busta-albero,.busta-albero .lembo,.busta-albero .ceralacca{transition:none}.neve-scena{display:none}}
 
 /* segno dell'Aiutante del postino */
 .segno{width:1.15em;height:1.15em;vertical-align:-.2em;margin-left:.3em;flex:none;display:inline-block}
