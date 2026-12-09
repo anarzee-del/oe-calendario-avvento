@@ -327,7 +327,10 @@ async function route(req, env, url, user, ed, ctx) {
         b.donazioni_da || null, b.donazioni_fino, str(b.aiutanti_intro, 3000), tetto, biglietti, biscotti, ed.year)];
       if (b.posta_testi && typeof b.posta_testi === "object") {
         const pt = {};
-        for (const k of ["titolo", "testo", "esempio"]) if (str(b.posta_testi[k], 600)) pt[k] = str(b.posta_testi[k], 600);
+        for (const k of ["titolo", "testo", "esempio", "prom_titolo", "prom_testo"]) if (str(b.posta_testi[k], 600)) pt[k] = str(b.posta_testi[k], 600);
+        // promemoria per chi non ha ancora scritto: dal giorno N del calendario (0 = spento, vuoto = predefinito)
+        const pg = String(b.posta_testi.prom_giorno ?? "").trim();
+        if (/^\d{1,2}$/.test(pg) && Number(pg) <= 31) pt.prom_giorno = Number(pg);
         stmts.push(env.DB.prepare("UPDATE editions SET posta_testi=? WHERE year=?").bind(JSON.stringify(pt), ed.year));
       }
       for (let n = 1; n <= count; n++) {

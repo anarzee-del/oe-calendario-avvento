@@ -195,6 +195,8 @@ dialog.foglio-lettera::backdrop{background:rgba(10,24,36,.72)}
 .fl-testo{font-size:19px;line-height:32px;white-space:pre-line;text-align:justify;hyphens:manual;-webkit-hyphens:manual;overflow-wrap:anywhere;margin:0}
 .fl-firma{font-family:var(--f-display);font-size:26px;text-align:right;margin:0;color:var(--primary)}
 .fl-firma::before{content:"— "}
+.promemoria-msg h3{font-family:var(--f-display);font-size:clamp(26px,5vw,32px);line-height:32px;margin:0;color:var(--primary)}
+.promemoria-msg .fl-testo{font-size:18px}
 .fl-azioni{display:flex;justify-content:center;gap:10px;margin-top:12px}
 .fl-azioni .btn{background:var(--surface)}
 .fl-azioni .btn:not(.sec){background:var(--primary)}

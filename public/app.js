@@ -68,6 +68,7 @@ const nonPrima = (b) => { if (!["fine", "sempre"].includes(b?.modo) || !S.dati?.
 const tappaBonusC = (tappe) => tappe.find((t) => t.bonus) || tappe[tappe.length - 1];
 const dataBreve = (iso) => primo(new Date(iso + "T12:00:00Z").toLocaleDateString("it-IT", { day: "numeric", month: "short", timeZone: "UTC" }));
 const giorniTra = (a, b) => Math.round((new Date(b + "T12:00:00Z") - new Date(a + "T12:00:00Z")) / 86400000);
+const addGiorni = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
 const paragrafi = (t) => String(t || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
 // dentro un paragrafo, un semplice "a capo" resta un a capo (utile per lettere, dialoghi, poesie)
 // Gli indirizzi scritti nei testi (https://…, www.…, discord.gg/…) diventano link cliccabili
@@ -749,7 +750,12 @@ function formTesti() {
       <p class="aiuto" style="margin-bottom:10px">Il riquadro sul calendario dove i giocatori scrivono il loro messaggio. Lascia vuoto un campo per usare il testo predefinito (quello in grigio). Scrivi {data} dove vuoi la data di consegna (${dataLunga(ed.fine)}).</p>
       <div class="campo"><label for="t-ptit">Titolo</label><input type="text" id="t-ptit" maxlength="80" value="${esc(ed.posta_testi?.titolo || "")}" placeholder="${esc(POSTA_PREDEFINITI.titolo)}"></div>
       <div class="campo"><label for="t-ptes">Spiegazione</label><textarea id="t-ptes" maxlength="600" style="min-height:110px" placeholder="${esc(POSTA_PREDEFINITI.testo)}">${esc(ed.posta_testi?.testo || "")}</textarea><span class="aiuto">Puoi andare a capo con una riga vuota per fare più paragrafi.</span></div>
-      <div class="campo"><label for="t-pes">Esempio dentro la casella</label><input type="text" id="t-pes" maxlength="120" value="${esc(ed.posta_testi?.esempio || "")}" placeholder="${esc(POSTA_PREDEFINITI.esempio)}"></div></div>
+      <div class="campo"><label for="t-pes">Esempio dentro la casella</label><input type="text" id="t-pes" maxlength="120" value="${esc(ed.posta_testi?.esempio || "")}" placeholder="${esc(POSTA_PREDEFINITI.esempio)}"></div>
+      <h4 style="margin:18px 0 6px">Promemoria per chi non ha ancora scritto</h4>
+      <p class="aiuto" style="margin-bottom:10px">Una finestra che compare entrando nel calendario, una volta sola, a chi ha fatto l'accesso e non ha ancora lasciato un messaggio. Oltre a {data} puoi scrivere {fino} per l'ultimo giorno utile (${dataLunga(addGiorni(ed.fine, -1))}).</p>
+      <div class="campo"><label for="t-pmg">Dal giorno del calendario</label><input type="number" id="t-pmg" min="0" max="31" style="max-width:120px" value="${Number.isInteger(ed.posta_testi?.prom_giorno) ? ed.posta_testi.prom_giorno : ""}" placeholder="${PROMEMORIA_PREDEFINITI.giorno}"><span class="aiuto">Es. 12 = dal ${dataLunga(addGiorni(ed.inizio, (Number.isInteger(ed.posta_testi?.prom_giorno) && ed.posta_testi.prom_giorno ? ed.posta_testi.prom_giorno : PROMEMORIA_PREDEFINITI.giorno) - 1))}; chi entra dopo lo vede alla prima visita. Scrivi 0 per spegnerlo.</span></div>
+      <div class="campo"><label for="t-pmt">Titolo della finestra</label><input type="text" id="t-pmt" maxlength="80" value="${esc(ed.posta_testi?.prom_titolo || "")}" placeholder="${esc(PROMEMORIA_PREDEFINITI.titolo)}"></div>
+      <div class="campo"><label for="t-pmx">Testo della finestra</label><textarea id="t-pmx" maxlength="600" style="min-height:110px" placeholder="${esc(PROMEMORIA_PREDEFINITI.testo)}">${esc(ed.posta_testi?.prom_testo || "")}</textarea><span class="aiuto">Una riga vuota per andare a capo con un nuovo paragrafo.</span></div></div>
     <div class="pannello" style="margin-top:16px"><h3 style="font-size:22px;margin-bottom:10px">Come funziona</h3>
       <div class="campo"><label for="t-come">Passaggi</label><textarea id="t-come" style="min-height:200px">${esc(ed.come_funziona)}</textarea><span class="aiuto">Un passaggio per paragrafo, separati da una riga vuota.</span></div></div>
     <div class="pannello" style="margin-top:16px"><h3 style="font-size:22px;margin-bottom:10px">Invito al server Discord</h3>
@@ -926,7 +932,8 @@ document.addEventListener("submit", async (e) => {
       come_funziona: $("#t-come").value, regolamento: $("#t-reg").value, tappe,
       donazioni_da: $("#t-dda").value, donazioni_fino: $("#t-dfino").value, aiutanti_intro: $("#t-aiut").value,
       tetto: Number($("#t-tetto").value), biglietti_sfida: Number($("#t-big").value), biscotti_partecipazione: Number($("#t-bisc").value),
-      posta_testi: { titolo: $("#t-ptit").value, testo: $("#t-ptes").value, esempio: $("#t-pes").value },
+      posta_testi: { titolo: $("#t-ptit").value, testo: $("#t-ptes").value, esempio: $("#t-pes").value,
+        prom_giorno: $("#t-pmg").value, prom_titolo: $("#t-pmt").value, prom_testo: $("#t-pmx").value },
     };
     try { await putJson("/api/admin/edizione", body); await putJson("/api/admin/invito", { link: $("#t-invito").value }); toast("Testi e date salvati"); await carica(); }
     catch (err) { toast(err.message); }
@@ -1443,6 +1450,12 @@ const POSTA_PREDEFINITI = {
   testo: "Lascia un messaggio a Tullio: da buon portavoce di Our Elysion, lo consegnerà a tutta la community il {data}.",
   esempio: "Caro Tullio, porta questo messaggio a tutti…",
 };
+// promemoria a finestra per chi non ha ancora scritto a Tullio
+const PROMEMORIA_PREDEFINITI = {
+  giorno: 12,
+  titolo: "Hai già scritto a Tullio?",
+  testo: "Tullio sta raccogliendo i messaggi per la community e li consegnerà a tutti il {data}.\n\nHai tempo fino al {fino} per affidargli il tuo: un saluto, un ricordo dell'anno, un grazie a qualcuno.",
+};
 const testoPosta = (k, a) => (S.dati.edizione.posta_testi?.[k] || POSTA_PREDEFINITI[k]).replaceAll("{data}", a ? dataLunga(a.pubblici_dal) : "{data}");
 
 async function boxMessaggi() {
@@ -1451,6 +1464,7 @@ async function boxMessaggi() {
   const box = $("#box-messaggi");
   if (!box) return;
   const u = S.dati.utente;
+  promemoriaMessaggi(a);
   let h = `<h3>${esc(testoPosta("titolo", a))}</h3>`;
   if (a.pubblicata) {
     const n = a.posta.length;
@@ -1472,6 +1486,35 @@ async function boxMessaggi() {
       ${a.mio ? `<button type="button" class="btn quieto piccolo" data-act="msg-elimina">Ritira</button>` : ""}</div></form>`;
   }
   box.innerHTML = h;
+}
+
+function promemoriaMessaggi(a) {
+  const u = S.dati.utente, ed = S.dati.edizione, pt = ed.posta_testi || {};
+  if (!u || !u.pg || a.mio || !a.aperti || $("#promemoria-msg")) return;
+  const giorno = Number.isInteger(pt.prom_giorno) ? pt.prom_giorno : PROMEMORIA_PREDEFINITI.giorno;
+  if (!giorno || giorniTra(ed.inizio, S.dati.oggi) + 1 < giorno) return;
+  // una volta sola per edizione (con la data simulata dello staff si rivede sempre, per provarlo)
+  const chiave = `oe_prom_msg_${ed.anno}`;
+  if (!sim()) { try { if (localStorage.getItem(chiave)) return; localStorage.setItem(chiave, "1"); } catch {} }
+  const sost = (t) => t.replaceAll("{data}", dataLunga(a.pubblici_dal)).replaceAll("{fino}", dataLunga(a.fino));
+  const titolo = sost(pt.prom_titolo || PROMEMORIA_PREDEFINITI.titolo);
+  const testo = paragrafi(sost(pt.prom_testo || PROMEMORIA_PREDEFINITI.testo));
+  document.body.insertAdjacentHTML("beforeend", `<dialog class="foglio-lettera promemoria-msg" id="promemoria-msg" aria-labelledby="pm-tit">
+    <div class="fl-carta svela"><span class="label">Dalla sacca di Tullio</span><h3 id="pm-tit">${esc(titolo)}</h3>
+      ${testo.map((t) => `<p class="fl-testo">${esc(t)}</p>`).join("")}</div>
+    <div class="fl-azioni"><button type="button" class="btn sec piccolo" data-act="prom-dopo">Più tardi</button>
+      <button type="button" class="btn piccolo" data-act="prom-scrivi" autofocus>Scrivi il messaggio</button></div></dialog>`);
+  const d = $("#promemoria-msg");
+  d.addEventListener("close", () => d.remove());
+  d.addEventListener("click", (e) => {
+    if (e.target === d || e.target.closest('[data-act="prom-dopo"]')) d.close();
+    if (e.target.closest('[data-act="prom-scrivi"]')) {
+      d.close();
+      const box = $("#box-messaggi"); box?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+      setTimeout(() => $("#msg-tullio")?.focus({ preventScroll: true }), 450);
+    }
+  });
+  setTimeout(() => { if (d.isConnected && !d.open) d.showModal(); }, 600);
 }
 
 async function riempiMessaggi() {
