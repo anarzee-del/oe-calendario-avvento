@@ -33,6 +33,10 @@ export async function handleExtra(req, env, url, user, ed, oggi) {
          WHERE m.edition=? AND m.stato='ok' AND u.tester=0 ORDER BY m.created_at`
       ).bind(ed.year).all());
     }
+    if (pubblici) {
+      const { results: tl } = await env.DB.prepare("SELECT testo, firma FROM lettere_tullio WHERE edition=? ORDER BY created_at, id").bind(ed.year).all();
+      posta = posta.concat(tl.map((x) => ({ testo: x.testo, nome: x.firma || "Tullio Astulio", aiutante: 0, tullio: 1 })));
+    }
     return json({ ...f, aperti, pubblicata: oggi >= f.pubblici_dal, mio, posta });
   }
 
@@ -68,7 +72,31 @@ export async function handleExtra(req, env, url, user, ed, oggi) {
       `SELECT m.user_id, m.testo, m.stato, m.updated_at, m.moderato_da, COALESCE(NULLIF(u.pg,''), u.global_name, u.username) AS nome, u.username
        FROM messaggi m JOIN users u ON u.id = m.user_id WHERE m.edition=? ORDER BY m.updated_at DESC`
     ).bind(ed.year).all();
-    return json({ ...f, messaggi: results });
+    const { results: tullio } = await env.DB.prepare("SELECT id, testo, firma, created_at, creato_da FROM lettere_tullio WHERE edition=? ORDER BY created_at, id").bind(ed.year).all();
+    return json({ ...f, messaggi: results, tullio });
+  }
+  // lettere riportate da Tullio: compaiono sull'albero insieme ai messaggi approvati
+  if (p === "/api/admin/extra/lettera-tullio" && m === "POST") {
+    const b = await req.json().catch(() => null);
+    const testo = typeof b?.testo === "string" ? b.testo.trim().slice(0, 2000) : "";
+    if (testo.length < 3) return err(400, "Scrivi il testo della lettera");
+    const firma = (typeof b?.firma === "string" ? b.firma.trim().slice(0, 80) : "") || "Tullio Astulio";
+    await env.DB.prepare("INSERT INTO lettere_tullio(edition,testo,firma,created_at,creato_da) VALUES(?,?,?,?,?)").bind(ed.year, testo, firma, Date.now(), chi).run();
+    return json({ ok: true });
+  }
+  if ((r = p.match(/^\/api\/admin\/extra\/lettera-tullio\/(\d+)$/))) {
+    if (m === "DELETE") {
+      await env.DB.prepare("DELETE FROM lettere_tullio WHERE id=? AND edition=?").bind(r[1], ed.year).run();
+      return json({ ok: true });
+    }
+    if (m === "PUT") {
+      const b = await req.json().catch(() => null);
+      const testo = typeof b?.testo === "string" ? b.testo.trim().slice(0, 2000) : "";
+      if (testo.length < 3) return err(400, "Scrivi il testo della lettera");
+      const firma = (typeof b?.firma === "string" ? b.firma.trim().slice(0, 80) : "") || "Tullio Astulio";
+      await env.DB.prepare("UPDATE lettere_tullio SET testo=?, firma=? WHERE id=? AND edition=?").bind(testo, firma, r[1], ed.year).run();
+      return json({ ok: true });
+    }
   }
   if ((r = p.match(/^\/api\/admin\/extra\/messaggio\/(\d+)$/)) && m === "PUT") {
     const b = await req.json().catch(() => null);
@@ -102,7 +130,7 @@ export async function handleExtra(req, env, url, user, ed, oggi) {
 
   // Backup completo (tranne le immagini, che restano nel database)
   if (p === "/api/admin/extra/backup" && m === "GET") {
-    const tabelle = ["settings", "editions", "days", "users", "donazioni", "assegnazioni", "partecipazioni", "vincite", "estrazioni", "biscotti_fatti", "messaggi"];
+    const tabelle = ["settings", "editions", "days", "users", "donazioni", "assegnazioni", "partecipazioni", "vincite", "estrazioni", "biscotti_fatti", "messaggi", "lettere_tullio"];
     const out = { creato: new Date().toISOString(), creato_da: chi, edizione_corrente: ed.year, tabelle: {} };
     for (const t of tabelle) out.tabelle[t] = (await env.DB.prepare(`SELECT * FROM ${t}`).all()).results;
     return new Response(JSON.stringify(out, null, 1), {

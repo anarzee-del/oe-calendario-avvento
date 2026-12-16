@@ -1535,7 +1535,18 @@ async function riempiMessaggi() {
     <p class="msg-testo">${esc(x.testo)}</p>
     <div class="fila">${x.stato !== "ok" ? `<button class="btn piccolo" data-act="msg-stato" data-id="${x.user_id}" data-s="ok">Approva</button>` : ""}
       ${x.stato !== "no" ? `<button class="btn quieto piccolo" data-act="msg-stato" data-id="${x.user_id}" data-s="no">Nascondi</button>` : ""}
-      ${x.moderato_da ? `<span class="aiuto">da ${esc(x.moderato_da)}</span>` : ""}</div></div>`).join("") : `<p class="prossimamente">Nessun messaggio in questo elenco.</p>`}</div>`;
+      ${x.moderato_da ? `<span class="aiuto">da ${esc(x.moderato_da)}</span>` : ""}</div></div>`).join("") : `<p class="prossimamente">Nessun messaggio in questo elenco.</p>`}</div>
+  <h3 style="margin-top:30px">Lettere riportate da Tullio</h3>
+  <p class="intro">Lettere scritte dallo staff con la voce di Tullio, per esempio i messaggi lasciati nel libro dei visitatori in gioco. Compaiono sull'albero insieme ai messaggi approvati, con la firma che scegli.</p>
+  <div class="doni">${(a.tullio || []).map((x) => `<form class="dono form-tullio" data-id="${x.id}">
+    <div class="campo"><label for="lt-t-${x.id}">Testo</label><textarea id="lt-t-${x.id}" maxlength="2000" style="min-height:150px">${esc(x.testo)}</textarea></div>
+    <div class="campo"><label for="lt-f-${x.id}">Firma</label><input type="text" id="lt-f-${x.id}" maxlength="80" value="${esc(x.firma || "")}" placeholder="Tullio Astulio"></div>
+    <div class="fila"><button class="btn piccolo" type="submit">Salva</button><button type="button" class="btn quieto piccolo" data-act="lt-togli" data-id="${x.id}">Togli dall'albero</button>
+      <span class="aiuto">aggiunta da ${esc(x.creato_da || "staff")}</span></div></form>`).join("")}
+    <form class="dono form-tullio" data-id="">
+      <div class="campo"><label for="lt-t-nuova">Nuova lettera</label><textarea id="lt-t-nuova" maxlength="2000" style="min-height:120px" placeholder="Nel libro dei visitatori ho trovato queste righe…"></textarea><span class="aiuto">Una riga vuota per andare a capo con un nuovo paragrafo.</span></div>
+      <div class="campo"><label for="lt-f-nuova">Firma</label><input type="text" id="lt-f-nuova" maxlength="80" placeholder="Tullio Astulio"></div>
+      <div class="fila"><button class="btn piccolo" type="submit">Appendi all'albero</button></div></form></div>`;
 }
 
 /* ---------- albero delle lettere ---------- */
@@ -1967,6 +1978,19 @@ async function riempiEdizioni() {
 }
 
 document.addEventListener("submit", async (e) => {
+  const f = e.target.closest?.(".form-tullio");
+  if (!f) return;
+  e.preventDefault();
+  const id = f.dataset.id, k = id || "nuova";
+  const body = { testo: $(`#lt-t-${k}`).value, firma: $(`#lt-f-${k}`).value };
+  try {
+    if (id) await putJson(`/api/admin/extra/lettera-tullio/${id}`, body);
+    else await api("/api/admin/extra/lettera-tullio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    toast(id ? "Lettera salvata" : "Lettera appesa all'albero"); riempiMessaggi();
+  } catch (err) { toast(err.message); }
+});
+
+document.addEventListener("submit", async (e) => {
   if (e.target.id !== "form-msg") return;
   e.preventDefault();
   try { await putJson("/api/messaggi", { testo: $("#msg-tullio").value }); toast("Messaggio affidato a Tullio: lo staff lo leggerà presto"); boxMessaggi(); }
@@ -1989,6 +2013,10 @@ document.addEventListener("click", async (e) => {
       await api("/api/messaggi", { method: "DELETE" }); toast("Messaggio ritirato"); boxMessaggi();
     }
     if (act === "filtro-msg") { S.filtroMsg = a.dataset.f; riempiMessaggi(); }
+    if (act === "lt-togli") {
+      if (!confirm("Togliere questa lettera dall'albero?")) return;
+      await api(`/api/admin/extra/lettera-tullio/${a.dataset.id}`, { method: "DELETE" }); toast("Lettera tolta dall'albero"); riempiMessaggi();
+    }
     if (act === "msg-stato") { await putJson(`/api/admin/extra/messaggio/${a.dataset.id}`, { stato: a.dataset.s }); riempiMessaggi(); }
     if (act === "copia-msg") {
       const t = S.messaggi.messaggi.filter((x) => x.stato === "ok").map((x) => `${x.nome}: ${x.testo}`).join("\n\n");

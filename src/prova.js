@@ -10,7 +10,7 @@ const err = (status, messaggio) => json({ errore: messaggio }, status);
 const isIso = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 // tabelle con i dati di un'edizione (premio_img va tolta prima di donazioni)
-const TABELLE = ["days", "images", "assegnazioni", "partecipazioni", "vincite", "estrazioni", "biscotti_fatti", "messaggi", "annunci", "donazioni"];
+const TABELLE = ["days", "images", "assegnazioni", "partecipazioni", "vincite", "estrazioni", "biscotti_fatti", "messaggi", "lettere_tullio", "annunci", "donazioni"];
 
 function capitoliProva(giorni) {
   const out = [];
