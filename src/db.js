@@ -1,6 +1,6 @@
 // Schema del database e dati iniziali. Lo schema si crea da solo alla prima richiesta.
 
-const SCHEMA_VERSION = 29;
+const SCHEMA_VERSION = 30;
 
 // Ogni versione contiene solo le modifiche rispetto alla precedente.
 const V1 = [
@@ -172,6 +172,10 @@ const V20 = [`UPDATE editions SET regolamento = REPLACE(regolamento, '# Limite d
 L''estrazione premia la costanza: ogni giorno in cui partecipi conta. Chi non ha ancora vinto niente ha sempre la precedenza; dopo, i premi vanno a chi ha vinto meno rispetto ai giorni giocati, quindi chi partecipa più spesso ha più occasioni. A parità decide la sorte. Nessuno vince più di un premio al giorno, né il premio che ha offerto.
 
 # Limite di vincite') WHERE regolamento NOT LIKE '%# Come si estrae%'`];
+// V30: risposta di Tullio a Raeldion corretta (il «TOMBOLA!» è arrivato a fine Tombola, 21/12)
+const V30 = [
+  `UPDATE lettere_tullio SET testo = REPLACE(testo, 'Un giorno di anticipo, Raeldion: la Tombola era la sera dopo! L''entusiasmo però era proprio quello giusto.', 'Gridato a fine serata, quando i numeri erano finiti da un pezzo: era proprio l''urlo giusto. Grazie a tutti per la Tombola, è stata una festa!') WHERE edition=2026 AND testo LIKE '%Un giorno di anticipo, Raeldion%'`,
+];
 // V29: altre tre lettere dal libro dei visitatori (21/12, richiesta di Altea)
 const V29 = [
   `INSERT INTO lettere_tullio(edition,testo,firma,created_at,creato_da) SELECT 2026,'Narengawa Mankhad di Ragnarok ha lasciato nel libro dei visitatori un messaggio misterioso:
@@ -188,7 +192,7 @@ Prendo nota senza commentare. Lantis e Peccio, se vi serve un avvocato, Tullio �
 
 «TOMBOLA!»
 
-Un giorno di anticipo, Raeldion: la Tombola era la sera dopo! L''entusiasmo però era proprio quello giusto.','Tullio Astulio',1797804780000,'staff (libro dei visitatori)' WHERE EXISTS(SELECT 1 FROM editions WHERE year=2026)`,
+Gridato a fine serata, quando i numeri erano finiti da un pezzo: era proprio l''urlo giusto. Grazie a tutti per la Tombola, è stata una festa!','Tullio Astulio',1797804780000,'staff (libro dei visitatori)' WHERE EXISTS(SELECT 1 FROM editions WHERE year=2026)`,
 ];
 // V28: altre cinque lettere dal libro dei visitatori (20/12, richiesta di Altea)
 const V28 = [
@@ -269,7 +273,7 @@ const V15 = [
   `UPDATE editions SET aiutanti_intro = REPLACE(aiutanti_intro, 'Vuoi aiutare il postino a riempire la sua sacca? Offri un premio per il calendario: un oggetto in gioco oppure dei GIL.', 'Starlight si avvicina e Tullio vuole che a dicembre, ogni giorno, qualcuno della community trovi un regalo nel calendario dell''Avvento. Da solo però non ce la fa: vuoi aiutarlo a riempire la sua dispensa dei doni? Offri un premio: un oggetto in gioco oppure dei GIL.')`,
   `UPDATE editions SET aiutanti_intro = REPLACE(aiutanti_intro, 'Aiutante del postino', 'Aiutante di Tullio')`,
 ];
-const MIGRATIONS = { 1: V1, 2: V2, 3: V3, 4: V4, 5: V5, 6: V6, 7: V7, 8: V8, 9: V9, 10: V10, 11: V11, 12: V12, 13: V13, 14: V14, 15: V15, 16: V16, 17: V17, 18: V18, 19: V19, 20: V20, 21: V21, 22: V22, 23: V23, 24: V24, 25: V25, 26: V26, 27: V27, 28: V28, 29: V29 };
+const MIGRATIONS = { 1: V1, 2: V2, 3: V3, 4: V4, 5: V5, 6: V6, 7: V7, 8: V8, 9: V9, 10: V10, 11: V11, 12: V12, 13: V13, 14: V14, 15: V15, 16: V16, 17: V17, 18: V18, 19: V19, 20: V20, 21: V21, 22: V22, 23: V23, 24: V24, 25: V25, 26: V26, 27: V27, 28: V28, 29: V29, 30: V30 };
 
 const COME_FUNZIONA_2026 = `Ogni giorno alle 00:00 si apre una busta con un nuovo capitolo della storia.
 
