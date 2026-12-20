@@ -1,6 +1,6 @@
 // Schema del database e dati iniziali. Lo schema si crea da solo alla prima richiesta.
 
-const SCHEMA_VERSION = 27;
+const SCHEMA_VERSION = 28;
 
 // Ogni versione contiene solo le modifiche rispetto alla precedente.
 const V1 = [
@@ -172,6 +172,34 @@ const V20 = [`UPDATE editions SET regolamento = REPLACE(regolamento, '# Limite d
 L''estrazione premia la costanza: ogni giorno in cui partecipi conta. Chi non ha ancora vinto niente ha sempre la precedenza; dopo, i premi vanno a chi ha vinto meno rispetto ai giorni giocati, quindi chi partecipa più spesso ha più occasioni. A parità decide la sorte. Nessuno vince più di un premio al giorno, né il premio che ha offerto.
 
 # Limite di vincite') WHERE regolamento NOT LIKE '%# Come si estrae%'`];
+// V28: altre cinque lettere dal libro dei visitatori (20/12, richiesta di Altea)
+const V28 = [
+  `INSERT INTO lettere_tullio(edition,testo,firma,created_at,creato_da) SELECT 2026,'Nel libro dei visitatori Haven Satella di Louisoix ha lasciato una dichiarazione:
+
+«Tullio ti Vollio»
+
+Anche Tullio vi vuole bene, Haven. Persino il moogle postino è arrossito.','Tullio Astulio',1797802020000,'staff (libro dei visitatori)' WHERE EXISTS(SELECT 1 FROM editions WHERE year=2026)`,
+  `INSERT INTO lettere_tullio(edition,testo,firma,created_at,creato_da) SELECT 2026,'Poco sotto, A''inallhya Zakuryan di Lich ha scritto con una certa energia:
+
+«MUORI MUORI MUORI!!!!»
+
+Confido che fosse rivolto a un boss e non al povero Tullio. Nel dubbio, mi tengo a distanza di sicurezza.','Tullio Astulio',1797802021000,'staff (libro dei visitatori)' WHERE EXISTS(SELECT 1 FROM editions WHERE year=2026)`,
+  `INSERT INTO lettere_tullio(edition,testo,firma,created_at,creato_da) SELECT 2026,'Lantis Arkzerak di Ragnarok ha lasciato una domanda nel libro dei visitatori:
+
+«Si ma Bubi dov''è?»
+
+Ottima domanda. L''ultima volta che l''ho visto passare diceva «Uooo Uooo Uooo»: se lo incontrate, salutatemelo.','Tullio Astulio',1797802140000,'staff (libro dei visitatori)' WHERE EXISTS(SELECT 1 FROM editions WHERE year=2026)`,
+  `INSERT INTO lettere_tullio(edition,testo,firma,created_at,creato_da) SELECT 2026,'Sfogliando il libro dei visitatori ho trovato anche queste righe di Regnault Renoir di Spriggan:
+
+«Scusate, ma stiamo per caso parlando di sesso?»
+
+Vi rassicuro: qui si parla di neve, buste e biscotti. Al massimo di qualche sessione di gioco fino a tardi.','Tullio Astulio',1797802200000,'staff (libro dei visitatori)' WHERE EXISTS(SELECT 1 FROM editions WHERE year=2026)`,
+  `INSERT INTO lettere_tullio(edition,testo,firma,created_at,creato_da) SELECT 2026,'E infine Tadashi Scientia di Ragnarok ha lasciato un ringraziamento:
+
+«Grazie di tutti i momenti divertenti,passati finora 67»
+
+Il 67 resta un mistero anche per me, ma il grazie l''ho capito benissimo: lo giro volentieri a tutta la community.','Tullio Astulio',1797802560000,'staff (libro dei visitatori)' WHERE EXISTS(SELECT 1 FROM editions WHERE year=2026)`,
+];
 // V27: lettere che Tullio riporta sull'albero (scritte dallo staff, es. dal libro dei visitatori in gioco); le prime tre del 16/12
 const V27 = [
   `CREATE TABLE IF NOT EXISTS lettere_tullio (id INTEGER PRIMARY KEY AUTOINCREMENT, edition INTEGER NOT NULL, testo TEXT NOT NULL, firma TEXT, created_at INTEGER, creato_da TEXT)`,
@@ -223,7 +251,7 @@ const V15 = [
   `UPDATE editions SET aiutanti_intro = REPLACE(aiutanti_intro, 'Vuoi aiutare il postino a riempire la sua sacca? Offri un premio per il calendario: un oggetto in gioco oppure dei GIL.', 'Starlight si avvicina e Tullio vuole che a dicembre, ogni giorno, qualcuno della community trovi un regalo nel calendario dell''Avvento. Da solo però non ce la fa: vuoi aiutarlo a riempire la sua dispensa dei doni? Offri un premio: un oggetto in gioco oppure dei GIL.')`,
   `UPDATE editions SET aiutanti_intro = REPLACE(aiutanti_intro, 'Aiutante del postino', 'Aiutante di Tullio')`,
 ];
-const MIGRATIONS = { 1: V1, 2: V2, 3: V3, 4: V4, 5: V5, 6: V6, 7: V7, 8: V8, 9: V9, 10: V10, 11: V11, 12: V12, 13: V13, 14: V14, 15: V15, 16: V16, 17: V17, 18: V18, 19: V19, 20: V20, 21: V21, 22: V22, 23: V23, 24: V24, 25: V25, 26: V26, 27: V27 };
+const MIGRATIONS = { 1: V1, 2: V2, 3: V3, 4: V4, 5: V5, 6: V6, 7: V7, 8: V8, 9: V9, 10: V10, 11: V11, 12: V12, 13: V13, 14: V14, 15: V15, 16: V16, 17: V17, 18: V18, 19: V19, 20: V20, 21: V21, 22: V22, 23: V23, 24: V24, 25: V25, 26: V26, 27: V27, 28: V28 };
 
 const COME_FUNZIONA_2026 = `Ogni giorno alle 00:00 si apre una busta con un nuovo capitolo della storia.
 
