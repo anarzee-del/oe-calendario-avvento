@@ -550,7 +550,7 @@ function vProfilo() {
 /* ---------- area staff ---------- */
 async function vStaff() {
   if (!admin()) return `<div class="pannello sigillata-box"><h2>Area riservata allo staff</h2></div>`;
-  const nav = [["giorni", "Giorni e capitoli"], ["premi", "Premi e aiutanti"], ["estrazioni", "Estrazioni"], ["consegne", "Consegne"], ["biscotti", "Biscotti per Mee6"], ["messaggi", "Messaggi per Tullio"], ["partecipanti", "Partecipanti"], ["annunci", "Annunci su Discord"], ["testi", "Testi, date e regole"], ["registro", "Registro attività"], ["edizioni", "Edizioni e backup"]];
+  const nav = [["giorni", "Giorni e capitoli"], ["premi", "Premi e aiutanti"], ["estrazioni", "Estrazioni"], ["consegne", "Consegne"], ["biscotti", "Biscotti per Tullio"], ["messaggi", "Messaggi per Tullio"], ["partecipanti", "Partecipanti"], ["annunci", "Annunci su Discord"], ["testi", "Testi, date e regole"], ["registro", "Registro attività"], ["edizioni", "Edizioni e backup"]];
   const se = S.dati.staff_ed, suVera = se && se.vista !== se.prova;
   const vista = se ? `<div class="staff-vista ${suVera ? "vera" : ""}"><span>${suVera ? "Stai lavorando sul <b>calendario vero</b> di dicembre." : "Stai guardando la <b>prova generale</b>. Per scrivere capitoli e caricare immagini di dicembre passa al calendario vero."}</span>
     <button class="btn piccolo ${suVera ? "" : "sec"}" data-act="vista-ed" data-v="${suVera ? "" : se.vera}">${suVera ? "Torna alla prova" : "Vai al calendario vero"}</button></div>` : "";
@@ -1284,33 +1284,37 @@ document.addEventListener("submit", async (e) => {
   }
 });
 
-/* ---------- Biscotti per Mee6 ---------- */
+/* ---------- Biscotti per Tullio ---------- */
 async function riempiBiscotti() {
   const corpo = $("#staff-corpo");
   let a;
   try { a = await api("/api/admin/estrazioni/biscotti"); } catch (e) { corpo.innerHTML = `<p class="avviso">${esc(e.message)}</p>`; return; }
   S.biscotti = a;
-  const tot = a.lista.reduce((s, x) => s + x.totale, 0), fatti = a.lista.filter((x) => x.fatto).length;
-  corpo.innerHTML = `<h2>Biscotti per Mee6</h2>
-  <p class="intro">Quanti Biscotti di Tullio accreditare a ciascuno: ${a.per_partecipazione} per ogni giorno giocato senza vincere${a.bonus ? `, più ${a.bonus} dai traguardi raggiunti (${a.lettere} lettere)` : ""}. Spunta chi hai già sistemato su Discord.</p>
+  const n = (x) => x.toLocaleString("it-IT");
+  const tot = a.lista.reduce((s, x) => s + x.totale, 0), versati = a.lista.reduce((s, x) => s + x.versato, 0), daV = a.lista.reduce((s, x) => s + x.da_versare, 0);
+  corpo.innerHTML = `<h2>Biscotti per Tullio</h2>
+  <p class="intro">I Biscotti del calendario vanno da soli nel saldo di Tullio di ogni giocatore, ogni notte dopo l'estrazione: ${a.per_partecipazione} per ogni giorno già estratto in cui ha partecipato senza vincere${a.bonus ? `, più ${a.bonus} dai traguardi raggiunti (${a.lettere} lettere)` : ""}. Chi vince quel giorno non riceve i biscotti di consolazione. I movimenti compaiono in Tullio come "Calendario dell'Avvento".</p>
+  ${a.prova ? `<p class="avviso">Edizione di prova: non si versa niente.</p>` : !a.collegato ? `<p class="avviso">Tullio non risulta collegato: per ora non si versa niente.</p>` : ""}
   <div class="stats">
     <div class="stat"><b>${a.lista.length}</b><span>Persone</span></div>
-    <div class="stat"><b>${tot.toLocaleString("it-IT")}</b><span>Biscotti in tutto</span></div>
-    <div class="stat"><b>${fatti}/${a.lista.length}</b><span>Già accreditati</span></div>
+    <div class="stat"><b>${n(versati)}</b><span>Già versati</span></div>
+    <div class="stat"><b>${n(daV)}</b><span>Da versare</span></div>
   </div>
-  ${a.lista.length ? `<div class="fila" style="margin-bottom:12px"><button class="btn sec piccolo" data-act="copia-biscotti">Copia la lista</button></div>
-  <ul class="lista-biscotti">${a.lista.map((x) => `<li class="${x.fatto ? "fatto" : ""}">
-    <label for="bf-${x.id}"><input type="checkbox" id="bf-${x.id}" data-biscotti="${x.id}" ${x.fatto ? "checked" : ""}>
-      <span class="lb-nome"><b>${esc(x.nome)}</b> <span class="aiuto">@${esc(x.username)}</span></span></label>
-    <span class="lb-tot num">${x.totale.toLocaleString("it-IT")}</span></li>`).join("")}</ul>`
+  ${a.lista.length ? `<div class="fila" style="margin-bottom:12px"><button class="btn sec piccolo" data-act="versa-biscotti" ${daV && a.collegato && !a.prova ? "" : "disabled"}>Versa adesso</button><span class="aiuto">Non serve premerlo: lo fa da solo ogni notte. Versa solo la parte non ancora versata.</span></div>
+  <ul class="lista-biscotti">${a.lista.map((x) => `<li class="${x.da_versare ? "" : "fatto"}">
+      <span class="lb-nome"><b>${esc(x.nome)}</b> <span class="aiuto">@${esc(x.username)} · ${x.da_versare ? `${n(x.da_versare)} da versare` : "tutto versato"}</span></span>
+    <span class="lb-tot num">${n(x.versato)} / ${n(x.totale)}</span></li>`).join("")}</ul>`
   : `<p class="prossimamente">Ancora nessuna partecipazione.</p>`}`;
 }
 
-document.addEventListener("change", async (e) => {
-  const id = e.target.dataset?.biscotti;
-  if (!id) return;
-  try { await putJson(`/api/admin/estrazioni/biscotti/${id}`, { fatto: e.target.checked }); e.target.closest("li").classList.toggle("fatto", e.target.checked); }
-  catch (err) { toast(err.message); e.target.checked = !e.target.checked; }
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest('[data-act="versa-biscotti"]'); if (!b) return;
+  b.disabled = true;
+  try {
+    const r = await api("/api/admin/estrazioni/biscotti/versa", { method: "POST" });
+    toast(r.errori?.length ? `Versati ${r.versati} biscotti; non riusciti: ${r.errori.length}` : r.persone ? `Versati ${r.versati} biscotti a ${r.persone} persone` : "Niente da versare");
+    riempiBiscotti();
+  } catch (err) { toast(err.message); b.disabled = false; }
 });
 
 // Correzione di nome, quantità o GIL di un dono
@@ -1336,13 +1340,6 @@ document.addEventListener("click", async (e) => {
   });
   try { await navigator.clipboard.writeText(righe.join("\n")); toast(`Elenco copiato: ${righe.length} premi`); }
   catch { toast("Non riesco a copiare, riprova da un altro browser"); }
-});
-
-document.addEventListener("click", async (e) => {
-  if (!e.target.closest('[data-act="copia-biscotti"]')) return;
-  const testo = S.biscotti.lista.map((x) => `${x.nome} (@${x.username}): ${x.totale}`).join("\n");
-  try { await navigator.clipboard.writeText(testo); toast("Lista copiata"); }
-  catch { toast("Non riesco a copiare: seleziona la lista a mano"); }
 });
 
 /* ---------- Consegne di gennaio ---------- */

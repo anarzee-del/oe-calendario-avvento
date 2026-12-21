@@ -10,6 +10,7 @@ import { handleAnnunci, giroAnnunci } from "./annunci.js";
 import { statoBonus, segnaTraguardo } from "./bonus.js";
 import { handleProva } from "./prova.js";
 import { handleVideo } from "./video.js";
+import { versaBiscotti } from "./biscotti.js";
 import { preparaRegistro, registra, registraApertura, handleRegistro, puliziaRegistro, scrivi } from "./registro.js";
 
 const JSONH = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
@@ -33,6 +34,10 @@ export default {
     // poi gli annunci su Discord (vincitori, busta del giorno, traguardi), se lo staff li ha accesi
     const ann = await giroAnnunci(env, ed).catch((e) => { console.error(e); return []; });
     if (ann.length) console.log("Annunci inviati", ann.join(", "));
+    // Biscotti di Tullio della giornata (e dei traguardi) nel saldo dei giocatori (21/12, Altea)
+    const bis = await versaBiscotti(env, ed).catch((e) => { console.error(e); return null; });
+    if (bis?.persone) await scrivi(env, { chi: "Sito", ruolo: "sistema", azione: `Biscotti versati nel saldo di Tullio: ${bis.versati} a ${bis.persone} persone` }).catch(() => {});
+    if (bis?.errori?.length) console.error("Biscotti non versati", JSON.stringify(bis.errori));
     for (const x of res) await scrivi(env, { chi: "Sito", ruolo: "sistema", azione: `Estrazione automatica del ${x.n === 0 ? "capitolo bonus" : "giorno " + x.n}` }).catch(() => {});
     if (ann.length) await scrivi(env, { chi: "Sito", ruolo: "sistema", azione: `Annunci inviati su Discord: ${ann.join(", ")}` }).catch(() => {});
     await puliziaRegistro(env).catch(() => {});

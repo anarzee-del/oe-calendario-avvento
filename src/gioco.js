@@ -3,6 +3,7 @@ import { editionDays, romeNow } from "./time.js";
 import { assegnazioniPerGiorno, etichettaATesta, donatorePubblico } from "./donazioni.js";
 import { giroAnnunci } from "./annunci.js";
 import { segnaTraguardo } from "./bonus.js";
+import { contiBiscotti, versaBiscotti } from "./biscotti.js";
 
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
@@ -261,31 +262,9 @@ export async function handleGioco(req, env, url, user, ed, oggi, oggiRealeData) 
     return json({ ok: true });
   }
 
-  // Biscotti di Tullio da accreditare a mano su Mee6
-  if (p === "/api/admin/estrazioni/biscotti" && m === "GET") {
-    const tappe = JSON.parse(ed.tappe || "[]");
-    const lettere = await contaLettere(env, ed.year);
-    const bonus = tappe.filter((t) => lettere >= t.s).reduce((s, t) => s + (t.b || 0), 0);
-    const { results } = await env.DB.prepare(
-      `SELECT u.id, COALESCE(NULLIF(u.pg,''), u.global_name, u.username) AS nome, u.username,
-         COUNT(p.giorno) AS partecipazioni,
-         (SELECT COUNT(DISTINCT v.giorno) FROM vincite v WHERE v.edition=p.edition AND v.user_id=u.id) AS giorni_vinti,
-         (SELECT fatto_at FROM biscotti_fatti b WHERE b.edition=p.edition AND b.user_id=u.id) AS fatto_at
-       FROM partecipazioni p JOIN users u ON u.id = p.user_id
-       WHERE p.edition=? AND u.tester=0 GROUP BY u.id ORDER BY nome COLLATE NOCASE`
-    ).bind(ed.year).all();
-    const lista = results.map((x) => {
-      const consolazione = Math.max(0, x.partecipazioni - x.giorni_vinti) * (ed.biscotti_partecipazione || 0);
-      return { ...x, consolazione, bonus, totale: consolazione + bonus, fatto: !!x.fatto_at };
-    });
-    return json({ lettere, bonus, per_partecipazione: ed.biscotti_partecipazione, lista });
-  }
-  if ((r = p.match(/^\/api\/admin\/estrazioni\/biscotti\/(\d+)$/)) && m === "PUT") {
-    const b = await req.json().catch(() => null);
-    if (b?.fatto) await env.DB.prepare("INSERT OR REPLACE INTO biscotti_fatti(edition,user_id,fatto_at,fatto_da) VALUES(?,?,?,?)").bind(ed.year, r[1], Date.now(), chi).run();
-    else await env.DB.prepare("DELETE FROM biscotti_fatti WHERE edition=? AND user_id=?").bind(ed.year, r[1]).run();
-    return json({ ok: true });
-  }
+  // Biscotti di Tullio (21/12): si versano da soli nel saldo di Tullio ogni notte, vedi src/biscotti.js
+  if (p === "/api/admin/estrazioni/biscotti" && m === "GET") return json(await contiBiscotti(env, ed));
+  if (p === "/api/admin/estrazioni/biscotti/versa" && m === "POST") return json(await versaBiscotti(env, ed, chi));
 
   // Rinuncia di un vincitore: si riestrae solo quel premio, con le stesse regole
   if ((r = p.match(/^\/api\/admin\/estrazioni\/vincita\/(\d+)\/riestrai$/)) && m === "POST") {
