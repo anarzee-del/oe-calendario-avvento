@@ -11,6 +11,8 @@ import { statoBonus, segnaTraguardo } from "./bonus.js";
 import { handleProva } from "./prova.js";
 import { handleVideo } from "./video.js";
 import { versaBiscotti } from "./biscotti.js";
+import { WorkerEntrypoint } from "cloudflare:workers";
+import { anteprimaSposta, sposta } from "./sposta-account.js";
 import { preparaRegistro, registra, registraApertura, handleRegistro, puliziaRegistro, scrivi } from "./registro.js";
 
 const JSONH = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
@@ -514,4 +516,11 @@ async function immagine(env, url, user, ed, n, kind) {
   return new Response(res.body, {
     headers: { "Content-Type": res.headers.get("Content-Type"), "Cache-Control": aperta ? "public, max-age=604800, immutable" : "private, no-store" },
   });
+}
+
+// (22/12, Altea) collegamento interno dal sito (console → Conti di Tullio → "Sposta su un nuovo account"):
+// solo i worker collegati possono chiamarlo, non è raggiungibile da internet
+export class Interno extends WorkerEntrypoint {
+  async anteprimaSposta(vecchio, nuovo) { return anteprimaSposta(this.env, vecchio, nuovo); }
+  async sposta(vecchio, nuovo) { return sposta(this.env, vecchio, nuovo); }
 }
