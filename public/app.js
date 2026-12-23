@@ -1910,9 +1910,9 @@ function svgAlbero() {
       <g transform="translate(58.5 107)"><rect width="9.6" height="8" rx=".5" fill="#E8962A"/><rect x="3.9" width="1.8" height="8" fill="#B3261E"/><rect x="-.5" y="-1.8" width="10.6" height="2.4" rx=".5" fill="#F2B45E"/><rect x="3.9" y="-1.8" width="1.8" height="2.4" fill="#B3261E"/><path d="M4.8-1.8C3.4-4.6.8-4 1.6-2.6 2-1.9 3.6-1.7 4.8-1.8ZM4.8-1.8C6.2-4.6 8.8-4 8-2.6 7.6-1.9 6-1.7 4.8-1.8Z" fill="none" stroke="#B3261E" stroke-width=".8"/></g>
       <g transform="translate(70.5 101.5)"><path d="M3.4 2.6C-.6 5.6-1.4 13.6 1 14.2h11.6C15 13.6 14.2 5.6 10.2 2.6Z" fill="#A9774A"/><path d="M10.2 2.6c4 3 4.8 11 2.4 11.6H9.4C12 11 12 6 10.2 2.6Z" fill="#000" opacity=".14"/><path d="M3.6-.4 7.6-1.8l.9 3.6-4 1ZM7.4-.9l4 .9-.9 3.2-3.8-.7Z" fill="#FFF7EA" stroke="#D9C7A6" stroke-width=".3"/><path d="M2.8 1.8q4 1.7 8 0l.4 1.5q-4.4 1.9-8.8 0Z" fill="#7C5230"/><circle cx="6.8" cy="8.4" r="2.1" fill="#D79A55"/><circle cx="6.1" cy="7.9" r=".35" fill="#5B3317"/><circle cx="7.5" cy="8.2" r=".35" fill="#5B3317"/><circle cx="6.7" cy="9.3" r=".35" fill="#5B3317"/></g>
     </g>
-    <circle cx="50" cy="8.4" r="13" fill="url(#ab-alone)" class="alone"/>
+    <g transform="translate(0 -5)"><circle cx="50" cy="8.4" r="13" fill="url(#ab-alone)" class="alone"/>
     <path d="M50 .8l2.35 5.1 5.55.65-4.1 3.85 1.1 5.5L50 13.2l-4.9 2.7 1.1-5.5-4.1-3.85 5.55-.65Z" fill="#F6C65A" stroke="#D8922B" stroke-width=".35" stroke-linejoin="round"/>
-    <path d="M50 .8 47.65 5.9 50 8.6ZM57.9 6.55 52.35 5.9 50 8.6ZM54.9 15.9 53.8 10.4 50 8.6ZM45.1 15.9 50 13.2V8.6ZM42.1 6.55l4.1 3.85L50 8.6Z" fill="#FFE9A9" opacity=".85"/>
+    <path d="M50 .8 47.65 5.9 50 8.6ZM57.9 6.55 52.35 5.9 50 8.6ZM54.9 15.9 53.8 10.4 50 8.6ZM45.1 15.9 50 13.2V8.6ZM42.1 6.55l4.1 3.85L50 8.6Z" fill="#FFE9A9" opacity=".85"/></g>
   </svg>`;
 }
 // Paesaggio dietro all'albero: cielo, abeti lontani e colline innevate, larghi quanto la scena
