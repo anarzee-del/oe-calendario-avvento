@@ -52,7 +52,7 @@ const UNIONI = {
     "DELETE FROM tullio_chat_giorni WHERE discord_id=?1 AND giorno IN (SELECT giorno FROM tullio_chat_giorni WHERE discord_id=?2)",
   ],
   tullio_misure_base: [
-    "UPDATE tullio_misure_base AS n SET valore = MAX(n.valore, (SELECT v.valore FROM tullio_misure_base v WHERE v.discord_id=?1 AND v.misura=n.misura)) WHERE n.discord_id=?2 AND EXISTS (SELECT 1 FROM tullio_misure_base v WHERE v.discord_id=?1 AND v.misura=n.misura)",
+    "UPDATE tullio_misure_base AS n SET valore = MAX(n.valore, (SELECT v.valore FROM tullio_misure_base v WHERE v.discord_id=?1 AND v.misura=n.misura)), gia = COALESCE(n.gia,0) + COALESCE((SELECT v.gia FROM tullio_misure_base v WHERE v.discord_id=?1 AND v.misura=n.misura),0) WHERE n.discord_id=?2 AND EXISTS (SELECT 1 FROM tullio_misure_base v WHERE v.discord_id=?1 AND v.misura=n.misura)",
     "DELETE FROM tullio_misure_base WHERE discord_id=?1 AND misura IN (SELECT misura FROM tullio_misure_base WHERE discord_id=?2)",
   ],
   carte_possedute: [
@@ -82,32 +82,53 @@ async function tabelle(env) {
   return out;
 }
 
-/** Dove compare l'ID: [{ tabella, colonna, vecchio, nuovo }] (righe con l'ID vecchio e con quello nuovo). */
+/** Dove compare l'ID: [{ tabella, colonna, vecchio, nuovo, dentro }] (righe con l'ID vecchio, con quello nuovo, e con il
+ * vecchio dentro un elenco JSON, es. i vincitori dei giveaway). Se una tabella non si legge ci si ferma con un errore. */
 export async function anteprimaSposta(env, vecchio, nuovo) {
   if (!ID.test(vecchio || "") || !ID.test(nuovo || "")) return { errore: "Servono due ID Discord (numeri di 17-20 cifre)." };
   if (vecchio === nuovo) return { errore: "I due ID sono uguali." };
   const voci = [];
   for (const t of await tabelle(env)) {
-    const sel = t.colonne.map((c, i) => `SUM(CASE WHEN "${c}"=?1 THEN 1 ELSE 0 END) AS v${i}, SUM(CASE WHEN "${c}"=?2 THEN 1 ELSE 0 END) AS n${i}`).join(", ");
-    const r = await env.DB.prepare(`SELECT ${sel} FROM "${t.tabella}"`).bind(vecchio, nuovo).first().catch(() => null);
-    if (!r) continue;
-    t.colonne.forEach((c, i) => { if (r[`v${i}`] > 0) voci.push({ tabella: t.tabella, colonna: c, vecchio: r[`v${i}`], nuovo: r[`n${i}`] || 0 }); });
+    for (let k = 0; k < t.colonne.length; k += 20) { // il database accetta un numero limitato di colonne per risposta
+      const cols = t.colonne.slice(k, k + 20);
+      const sel = cols.map((c, i) => `SUM("${c}"=?1) AS v${i}, SUM("${c}"=?2) AS n${i}, SUM(instr("${c}", '"' || ?1 || '"')>0) AS d${i}`).join(", ");
+      let r;
+      try { r = await env.DB.prepare(`SELECT ${sel} FROM "${t.tabella}"`).bind(vecchio, nuovo).first(); }
+      catch (e) { console.error("Sposta, lettura", t.tabella, e); return { errore: `Non riesco a leggere la tabella ${t.tabella}: non ho spostato niente. Riprova; se succede ancora, chiedi a Claude.` }; }
+      cols.forEach((c, i) => { if (r[`v${i}`] > 0 || r[`d${i}`] > 0) voci.push({ tabella: t.tabella, colonna: c, vecchio: r[`v${i}`] || 0, nuovo: r[`n${i}`] || 0, dentro: r[`d${i}`] || 0 }); });
+    }
   }
   return { vecchio, nuovo, voci };
 }
 
-/** Sposta davvero. Restituisce le voci con quante righe sono state spostate e quante sono rimaste sul vecchio. */
+/** Sposta davvero. (23/12) Tutto in un'unica operazione del database: se qualcosa va storto non cambia niente.
+ * Restituisce le voci con quante righe sono state spostate e quante sono rimaste sul vecchio. */
 export async function sposta(env, vecchio, nuovo) {
   const a = await anteprimaSposta(env, vecchio, nuovo);
   if (a.errore) return a;
-  const fatte = [];
-  for (const v of a.voci) {
-    if (UNIONI[v.tabella] && (v.colonna === "discord_id" || v.colonna === "user_id")) for (const sql of UNIONI[v.tabella]) { try { await env.DB.prepare(sql).bind(vecchio, nuovo).run(); } catch (e) { console.error("Unione", v.tabella, e); } }
-    const r = await env.DB.prepare(`UPDATE OR IGNORE "${v.tabella}" SET "${v.colonna}"=?2 WHERE "${v.colonna}"=?1`).bind(vecchio, nuovo).run().catch((e) => { console.error("Sposta", v.tabella, e); return null; });
-    const resto = await env.DB.prepare(`SELECT COUNT(*) AS n FROM "${v.tabella}" WHERE "${v.colonna}"=?`).bind(vecchio).first().catch(() => ({ n: 0 }));
-    fatte.push({ ...v, spostate: r?.meta?.changes ?? 0, rimaste: resto?.n || 0 });
-  }
+  const { results: ci } = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table'").all();
+  const esiste = new Set(ci.map((x) => x.name));
+  const q = [], conta = [];
+  const metti = (sql, ...v) => q.push(env.DB.prepare(sql).bind(...v)) - 1;
   // fuori dal sito chi ha in mano il vecchio account
-  for (const [t, c] of SESSIONI) { try { await env.DB.prepare(`DELETE FROM "${t}" WHERE "${c}"=?`).bind(vecchio).run(); } catch { /* tabella che qui non c'è */ } }
-  return { vecchio, nuovo, voci: fatte };
+  for (const [t, c] of SESSIONI) if (esiste.has(t)) metti(`DELETE FROM "${t}" WHERE "${c}"=?`, vecchio);
+  for (const v of a.voci) {
+    const x = { spostate: null, resto: null };
+    if (v.vecchio) {
+      if (UNIONI[v.tabella] && (v.colonna === "discord_id" || v.colonna === "user_id")) for (const sql of UNIONI[v.tabella]) metti(sql.replace(/--.*$/gm, ""), ...(sql.includes("?2") ? [vecchio, nuovo] : [vecchio]));
+      x.spostate = metti(`UPDATE OR IGNORE "${v.tabella}" SET "${v.colonna}"=?2 WHERE "${v.colonna}"=?1`, vecchio, nuovo);
+      x.resto = metti(`SELECT COUNT(*) AS n FROM "${v.tabella}" WHERE "${v.colonna}"=?`, vecchio);
+    }
+    if (v.dentro) x.dentro = metti(`UPDATE "${v.tabella}" SET "${v.colonna}"=REPLACE("${v.colonna}", '"' || ?1 || '"', '"' || ?2 || '"') WHERE instr("${v.colonna}", '"' || ?1 || '"')>0`, vecchio, nuovo);
+    conta.push(x);
+  }
+  // premi dei giveaway da consegnare ("giveaway:persona") e pagamenti degli achievement (servono a "Togli" dalla console)
+  if (esiste.has("tullio_giveaway_mesi")) metti("UPDATE tullio_giveaway_mesi SET consegne=REPLACE(consegne, ':' || ?1 || '\"', ':' || ?2 || '\"') WHERE instr(consegne, ':' || ?1 || '\"')>0", vecchio, nuovo);
+  if (esiste.has("tullio_movimenti")) metti("UPDATE OR IGNORE tullio_movimenti SET rif=REPLACE(rif, ?1, ?2) WHERE rif LIKE 'achievement:' || ?1 || ':%'", vecchio, nuovo);
+  let r;
+  try { r = await env.DB.batch(q); }
+  catch (e) { console.error("Sposta", e); return { errore: `Lo spostamento non è riuscito e non è cambiato niente (${String(e.message || e).slice(0, 160)}).` }; }
+  return { vecchio, nuovo, voci: a.voci.map((v, i) => ({ ...v,
+    spostate: (conta[i].spostate == null ? 0 : r[conta[i].spostate].meta?.changes ?? 0) + (conta[i].dentro == null ? 0 : r[conta[i].dentro].meta?.changes ?? 0),
+    rimaste: conta[i].resto == null ? 0 : r[conta[i].resto].results?.[0]?.n || 0 })) };
 }
