@@ -124,7 +124,7 @@ export async function sposta(env, vecchio, nuovo) {
   }
   // premi dei giveaway da consegnare ("giveaway:persona") e pagamenti degli achievement (servono a "Togli" dalla console)
   if (esiste.has("tullio_giveaway_mesi")) metti("UPDATE tullio_giveaway_mesi SET consegne=REPLACE(consegne, ':' || ?1 || '\"', ':' || ?2 || '\"') WHERE instr(consegne, ':' || ?1 || '\"')>0", vecchio, nuovo);
-  if (esiste.has("tullio_movimenti")) metti("UPDATE OR IGNORE tullio_movimenti SET rif=REPLACE(rif, ?1, ?2) WHERE rif LIKE 'achievement:' || ?1 || ':%'", vecchio, nuovo);
+  if (esiste.has("tullio_movimenti")) metti("UPDATE OR IGNORE tullio_movimenti SET rif=REPLACE(rif, ?1, ?2) WHERE rif LIKE 'achievement:' || ?1 || ':%' OR rif LIKE 'mee6corr:' || ?1 || ':%'", vecchio, nuovo);
   let r;
   try { r = await env.DB.batch(q); }
   catch (e) { console.error("Sposta", e); return { errore: `Lo spostamento non è riuscito e non è cambiato niente (${String(e.message || e).slice(0, 160)}).` }; }
