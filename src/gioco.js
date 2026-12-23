@@ -1,4 +1,5 @@
 // Partecipazioni, estrazione equa di mezzanotte, albo e vincite.
+import { rispostaGiusta } from "./sfida.js";
 import { editionDays, romeNow } from "./time.js";
 import { assegnazioniPerGiorno, etichettaATesta, donatorePubblico } from "./donazioni.js";
 import { giroAnnunci } from "./annunci.js";
@@ -55,7 +56,7 @@ export async function estrai(env, ed, n, da = "automatica") {
   const gioc = (id) => Math.max(1, giocati.get(id) || 1);
   const assegn = (await assegnazioniPerGiorno(env, ed.year)).get(n) || [];
   const sfida = day.tipo === "sfida";
-  const bigliettiDi = (p) => (sfida && day.giusta !== null && p.risposta === day.giusta ? Math.max(1, ed.biglietti_sfida || 3) : 1) * gioc(p.user_id);
+  const bigliettiDi = (p) => (rispostaGiusta(day, p.risposta) ? Math.max(1, ed.biglietti_sfida || 3) : 1) * gioc(p.user_id);
   // confronto esatto dei rapporti vinti/giocati (a/b < c/d  ⇔  a·d < c·b)
   const confronta = (x, y) => (totali.get(x) || 0) * gioc(y) - (totali.get(y) || 0) * gioc(x);
 
@@ -294,7 +295,7 @@ export async function handleGioco(req, env, url, user, ed, oggi, oggiRealeData) 
     const minimo = Math.min(...eleggibili.map((x) => totali.get(x.user_id) || 0));
     const sfida = day.tipo === "sfida";
     const candidati = eleggibili.filter((x) => (totali.get(x.user_id) || 0) === minimo)
-      .map((x) => ({ ...x, biglietti: sfida && day.giusta !== null && x.risposta === day.giusta ? Math.max(1, ed.biglietti_sfida || 3) : 1 }));
+      .map((x) => ({ ...x, biglietti: rispostaGiusta(day, x.risposta) ? Math.max(1, ed.biglietti_sfida || 3) : 1 }));
     const w = pesca(candidati);
     const prima = await env.DB.prepare("SELECT COALESCE(NULLIF(pg,''), global_name, username) AS nome FROM users WHERE id=?").bind(v.user_id).first();
     const dopo = await env.DB.prepare("SELECT COALESCE(NULLIF(pg,''), global_name, username) AS nome FROM users WHERE id=?").bind(w.user_id).first();

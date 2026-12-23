@@ -1,4 +1,5 @@
 // Calendario dell'Avvento di Our Elysion — worker principale (API)
+import { TUTTE } from "./sfida.js";
 import { mancanze } from "./mancanze.js";
 import { prendiDaSito, mandaAlSito } from "./profilo-comune.js";
 import { ensureSchema, currentEdition } from "./db.js";
@@ -227,7 +228,7 @@ async function route(req, env, url, user, ed, ctx) {
     if (p === "/api/admin/mancanze" && m === "GET") return json(await mancanze(env, today(url, user, env)));
     if (p === "/api/admin/giorni" && m === "GET") {
       const { results } = await env.DB.prepare(
-        "SELECT edition,n,tipo,etichetta,titolo,testo,fuoco,domanda,risposte,giusta,stato_capitolo,img_ver,video_ver,updated_at,updated_by,lettera FROM days WHERE edition=? ORDER BY n"
+        "SELECT edition,n,tipo,etichetta,titolo,testo,fuoco,domanda,risposte,giusta,stato_capitolo,img_ver,video_ver,updated_at,updated_by,lettera,rivela FROM days WHERE edition=? ORDER BY n"
       ).bind(ed.year).all();
       const days = editionDays(ed);
       const premi = await assegnazioniPerGiorno(env, ed.year);
@@ -237,7 +238,7 @@ async function route(req, env, url, user, ed, ctx) {
         bonus: { ...row0, n: 0, lettere: lettereOra, ...(statoBonus(ed, today(url, user, env)) || {}) },
         giorni: days.map((d) => {
           const row = results.find((x) => x.n === d.n) || { n: d.n };
-          return { ...row, data: d.data, wd: weekday(d.data), risposte: JSON.parse(row.risposte || "[]"), lettera: leggiLettera(row.lettera), in_palio: inPalio(premi.get(d.n)) };
+          return { ...row, data: d.data, wd: weekday(d.data), risposte: JSON.parse(row.risposte || "[]"), lettera: leggiLettera(row.lettera), rivela: row.rivela ? JSON.parse(row.rivela) : null, in_palio: inPalio(premi.get(d.n)) };
         }),
       });
     }
@@ -252,17 +253,17 @@ async function route(req, env, url, user, ed, ctx) {
       if (tipo === "lettera" && b.stato_capitolo === "pronto" && !lettera.testo)
         return err(400, "Per un giorno con la lettera ritrovata serve il testo della lettera");
       const risposte = Array.isArray(b.risposte) ? b.risposte.slice(0, 6).map((x) => str(x, 200)) : [];
-      const giusta = Number.isInteger(b.giusta) && b.giusta >= 0 && b.giusta < risposte.length ? b.giusta : null;
+      const giusta = b.giusta === TUTTE ? TUTTE : Number.isInteger(b.giusta) && b.giusta >= 0 && b.giusta < risposte.length ? b.giusta : null;
       if (tipo === "sfida" && b.stato_capitolo === "pronto") {
         if (!str(b.domanda, 300) || risposte.filter(Boolean).length < 2 || giusta === null)
           return err(400, "Per un giorno di sfida servono la domanda, almeno due risposte e quella giusta");
       }
       await env.DB.prepare(
-        `INSERT INTO days(edition,n,tipo,etichetta,titolo,testo,fuoco,domanda,risposte,giusta,stato_capitolo,updated_at,updated_by,lettera)
-         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        `INSERT INTO days(edition,n,tipo,etichetta,titolo,testo,fuoco,domanda,risposte,giusta,stato_capitolo,updated_at,updated_by,lettera,rivela)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
          ON CONFLICT(edition,n) DO UPDATE SET tipo=excluded.tipo, etichetta=excluded.etichetta, titolo=excluded.titolo,
            testo=excluded.testo, fuoco=excluded.fuoco, domanda=excluded.domanda, risposte=excluded.risposte,
-           giusta=excluded.giusta, stato_capitolo=excluded.stato_capitolo, lettera=excluded.lettera,
+           giusta=excluded.giusta, stato_capitolo=excluded.stato_capitolo, lettera=excluded.lettera, rivela=excluded.rivela,
            updated_at=excluded.updated_at, updated_by=excluded.updated_by`
       ).bind(
         ed.year, n, tipo, str(b.etichetta, 24), str(b.titolo, 120), str(b.testo, 20000),
@@ -270,7 +271,8 @@ async function route(req, env, url, user, ed, ctx) {
         str(b.domanda, 300), JSON.stringify(risposte), giusta,
         ["manca", "bozza", "pronto"].includes(b.stato_capitolo) ? b.stato_capitolo : "bozza",
         Date.now(), user.global_name || user.username,
-        lettera.apertura || lettera.testo || lettera.firma ? JSON.stringify(lettera) : null
+        lettera.apertura || lettera.testo || lettera.firma ? JSON.stringify(lettera) : null,
+        tipo === "sfida" && giusta === TUTTE ? JSON.stringify({ testo: str(b.rivela?.testo, 600), subito: b.rivela?.subito !== false }) : null
       ).run();
       return json({ ok: true });
     }
@@ -449,7 +451,7 @@ async function giorno(env, url, user, ed, n) {
   const st = dayState(d.data, oggi);
   if ((st === "sigillata" || oggi < ed.inizio) && !isAdmin) return err(403, "Questa busta è ancora sigillata");
   const row = await env.DB.prepare(
-    "SELECT n,tipo,etichetta,titolo,testo,fuoco,domanda,risposte,giusta,img_ver,lettera FROM days WHERE edition=? AND n=?"
+    "SELECT n,tipo,etichetta,titolo,testo,fuoco,domanda,risposte,giusta,img_ver,lettera,rivela FROM days WHERE edition=? AND n=?"
   ).bind(ed.year, n).first() || { n };
   const out = {
     n, data: d.data, wd: weekday(d.data), stato: st,
@@ -472,7 +474,12 @@ async function giorno(env, url, user, ed, n) {
     out.domanda = row.domanda || "";
     out.risposte = JSON.parse(row.risposte || "[]");
     // La risposta giusta si rivela solo a casella chiusa (o allo staff)
-    if (st === "passata" || isAdmin) out.giusta = row.giusta;
+    // Sfida scherzosa: se lo staff vuole, a ognuno si svela appena ha risposto
+    const rivela = row.giusta === TUTTE ? JSON.parse(row.rivela || "{}") : null;
+    if (st === "passata" || isAdmin || (rivela && rivela.subito !== false && mia)) {
+      out.giusta = row.giusta;
+      if (rivela) out.rivela = rivela.testo || "";
+    }
   }
   return json(out);
 }

@@ -456,14 +456,17 @@ function chipsPalio(list) {
   return list?.length ? `<div class="palio">${list.map((c) => `<span class="chip-palio">${esc(c.categoria)}${c.vincitori > 1 ? ` <b>×${c.vincitori}</b>` : ""}</span>`).join("")}</div>` : "";
 }
 
+// Sfida scherzosa (giusta = -1): tutte le risposte sono giuste, e lo si scopre solo dopo (23/12, idea di Altea)
+const TESTO_RIVELA = "Risposta giusta! Come tutte le altre: a Natale Tullio dà ragione a tutti.";
 function domandaSfida(g, interattiva) {
+  const tutte = g.giusta === -1;
   const ris = (g.risposte || []).map((r, i) => [r, i]).filter(([r]) => r);
   return `<div><span class="label" style="color:var(--primary)">Sfida${g.etichetta ? " di " + esc(g.etichetta) : ""} · ${S.dati.edizione.biglietti_sfida} biglietti se corretta</span>
     <p class="domanda">${esc(g.domanda || "La domanda della sfida comparirà qui.")}</p>
     ${interattiva
       ? `<div class="scelte">${ris.map(([r, i]) => `<label class="scelta" for="r${i}"><input type="radio" name="r" id="r${i}" value="${i}"> ${esc(r)}</label>`).join("")}</div>`
-      : `<div class="scelte">${ris.map(([r, i]) => `<div class="scelta${g.giusta === i ? " giusta" : g.giusta != null && g.mia?.risposta === i ? " sbagliata" : ""}" style="cursor:default">${g.giusta === i ? ICO.spunta : ""} ${esc(r)}${g.mia?.risposta === i ? ` <span class="aiuto">· la tua risposta</span>` : ""}</div>`).join("")}</div>
-        ${g.giusta != null && g.risposte?.[g.giusta] ? `<p class="esito-sfida">Risposta giusta: <b>${esc(g.risposte[g.giusta])}</b>${g.mia?.risposta != null ? (g.mia.risposta === g.giusta ? " · <b>hai indovinato!</b>" : " · questa volta non hai indovinato") : ""}</p>` : ""}`}
+      : `<div class="scelte">${ris.map(([r, i]) => `<div class="scelta${tutte || g.giusta === i ? " giusta" : g.giusta != null && g.mia?.risposta === i ? " sbagliata" : ""}" style="cursor:default">${tutte || g.giusta === i ? ICO.spunta : ""} ${esc(r)}${g.mia?.risposta === i ? ` <span class="aiuto">· la tua risposta</span>` : ""}</div>`).join("")}</div>
+        ${g.giusta != null && g.risposte?.[g.giusta] ? `<p class="esito-sfida">Risposta giusta: <b>${esc(g.risposte[g.giusta])}</b>${g.mia?.risposta != null ? (g.mia.risposta === g.giusta ? " · <b>hai indovinato!</b>" : " · questa volta non hai indovinato") : ""}</p>` : ""}${tutte ? `<p class="esito-sfida"><b>${escBr(g.rivela || TESTO_RIVELA)}</b></p>` : ""}`}
   </div>`;
 }
 
@@ -482,7 +485,7 @@ function pannelloGioco(g) {
     return h + `</div>`;
   }
   h += `<div class="in-palio"><span class="label">In palio ${g.stato === "oggi" ? "oggi" : ""}</span><b>${tot ? `${tot} ${tot === 1 ? "premio" : "premi"}` : "Premi in arrivo"}</b>${chipsPalio(g.in_palio)}
-    ${g.offerto_da ? `<span class="offerto-palio">${SEGNO()}Offerti da ${esc(g.offerto_da)}</span>` : ""}
+    ${g.offerto_da ? `<span class="offerto-palio">${SEGNO()}${esc(`Offerti da ${g.offerto_da}`.replace("da lo staff", "dallo staff"))}</span>` : ""}
     <span class="aiuto">Il premio esatto si scopre dopo l'estrazione.</span></div>`;
   if (u?.free_trial && u.ruolo !== "admin" && !u.tester) h += `<p class="nota-ft">Giochi con la <b>free trial</b>: partecipi per i Biscotti e le lettere della community, non all'estrazione dei premi.</p>`;
   if (g.stato === "passata") return h + `<p class="prossimamente">Estrazione in corso: ricarica la pagina tra qualche minuto.</p></div>`;
@@ -492,7 +495,7 @@ function pannelloGioco(g) {
   if (!u.pg) return h + `<p>Prima di partecipare indica il personaggio a cui consegnare i premi.</p><a class="btn" href="#profilo">Completa il profilo</a>${chiude}</div>`;
   if (g.mia?.partecipato) {
     return h + `<span class="stato ok">${ICO.spunta} ${u.free_trial ? "Hai partecipato" : "Sei in gara"}</span>
-      <p>${g.tipo === "sfida" ? `Hai risposto <b>${esc(g.risposte[g.mia.risposta])}</b>. Scoprirai se è giusta a mezzanotte, insieme all'estrazione.` : g.tipo === "lettera" ? "Hai sigillato la lettera: la tua partecipazione è registrata." : "La tua partecipazione è registrata."}</p>
+      ${g.tipo === "sfida" && g.giusta === -1 ? domandaSfida(g, false) : ""}<p>${g.tipo === "sfida" && g.giusta === -1 ? (u.free_trial || u.tester ? "La tua partecipazione è registrata." : `Partecipi all'estrazione con ${S.dati.edizione.biglietti_sfida} biglietti.`) : g.tipo === "sfida" ? `Hai risposto <b>${esc(g.risposte[g.mia.risposta])}</b>. Scoprirai se è giusta a mezzanotte, insieme all'estrazione.` : g.tipo === "lettera" ? "Hai sigillato la lettera: la tua partecipazione è registrata." : "La tua partecipazione è registrata."}</p>
       <p class="aiuto">${u.tester ? "Con l'account di prova la tua lettera non conta per la community, non vinci e non ricevi Biscotti." : u.free_trial ? `Hai ritrovato una lettera per la community e ricevi ${S.dati.edizione.biscotti_partecipazione} Biscotti di Tullio.` : `Hai ritrovato una lettera per la community. Se non vinci ricevi comunque ${S.dati.edizione.biscotti_partecipazione} Biscotti di Tullio.`}</p>${chiude}</div>`;
   }
   if (g.tipo === "sfida") {
@@ -675,8 +678,14 @@ function editorGiorno(g) {
       <div id="ed-sfida" ${sfida ? "" : "hidden"}>
         <div class="campo"><label for="e-domanda">Domanda della sfida</label><input type="text" id="e-domanda" maxlength="300" value="${esc(g.domanda)}"></div>
         <fieldset style="border:0;padding:0;margin:0"><legend class="label" style="margin-bottom:8px">Risposte · seleziona quella giusta</legend>
-          <div class="risposte-ed">${ris.map((r, i) => `<div class="risposta-ed"><input type="radio" name="giusta" value="${i}" id="g${i}" ${g.giusta === i ? "checked" : ""} aria-label="Risposta ${i + 1} giusta"><input type="text" id="r${i}" maxlength="200" value="${esc(r)}" placeholder="Risposta ${i + 1}"></div>`).join("")}</div>
+          <div class="risposte-ed">${ris.map((r, i) => `<div class="risposta-ed"><input type="radio" name="giusta" value="${i}" id="g${i}" ${g.giusta === i ? "checked" : ""} aria-label="Risposta ${i + 1} giusta"><input type="text" id="r${i}" maxlength="200" value="${esc(r)}" placeholder="Risposta ${i + 1}"></div>`).join("")}
+          <label class="risposta-ed tutte"><input type="radio" name="giusta" value="-1" ${g.giusta === -1 ? "checked" : ""}><span><b>Tutte giuste</b> (sfida scherzosa)</span></label></div>
         </fieldset>
+        <div id="ed-tutte" style="margin-top:14px" ${g.giusta === -1 ? "" : "hidden"}>
+          <div class="campo"><label for="e-rivela">Cosa legge chi ha risposto</label><textarea id="e-rivela" maxlength="600" style="min-height:80px">${esc(g.rivela?.testo || TESTO_RIVELA)}</textarea></div>
+          <label class="opz"><input type="checkbox" id="e-rivela-subito" ${g.rivela?.subito === false ? "" : "checked"}> Svelalo appena uno risponde (senza la spunta si scopre a mezzanotte, come nelle altre sfide)</label>
+          <p class="aiuto">Prima di rispondere sembra una sfida normale. Tutti quelli che rispondono ricevono i biglietti della risposta giusta.</p>
+        </div>
       </div>
     </div>`}
 
@@ -895,6 +904,7 @@ document.addEventListener("input", (e) => {
 document.addEventListener("change", async (e) => {
   const t = e.target;
   if (t.id === "dc") { $("#mondo").innerHTML = MONDI[t.value].map((m) => `<option>${m}</option>`).join(""); }
+  if (t.name === "giusta" && $("#ed-tutte")) $("#ed-tutte").hidden = t.value !== "-1";
   if (t.id === "e-tipo") { $("#ed-sfida").hidden = t.value !== "sfida"; $("#ed-lettera").hidden = t.value !== "lettera"; }
   if (t.id === "e-img" && t.files[0]) {
     const n = Number($("#form-giorno").dataset.n);
@@ -940,6 +950,7 @@ document.addEventListener("submit", async (e) => {
       tipo: $("#e-tipo")?.value, etichetta: $("#e-etichetta")?.value || "", fuoco: $("#e-fuoco").value,
       lettera: $("#e-l-testo") ? { apertura: $("#e-l-ap").value, testo: $("#e-l-testo").value, firma: $("#e-l-firma").value } : null,
       domanda: $("#e-domanda")?.value || "", risposte: $("#r0") ? [0, 1, 2, 3].map((i) => $("#r" + i).value) : [], giusta: giusta ? Number(giusta.value) : null,
+      rivela: $("#e-rivela") ? { testo: $("#e-rivela").value, subito: $("#e-rivela-subito").checked } : null,
     };
     try { await putJson(`/api/admin/giorno/${n}`, body); toast(n === 0 ? "Capitolo bonus salvato" : `Casella ${n} salvata`); $("#ed-mod").hidden = true; S.dati = await api(conSim("/api/stato")); }
     catch (err) { toast(err.message); }

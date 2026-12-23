@@ -1,6 +1,6 @@
 // Schema del database e dati iniziali. Lo schema si crea da solo alla prima richiesta.
 
-const SCHEMA_VERSION = 32;
+const SCHEMA_VERSION = 33;
 
 // Ogni versione contiene solo le modifiche rispetto alla precedente.
 const V1 = [
@@ -175,6 +175,8 @@ L''estrazione premia la costanza: ogni giorno in cui partecipi conta. Chi non ha
 // V30: risposta di Tullio a Raeldion corretta (il «TOMBOLA!» è arrivato a fine Tombola, 21/12)
 // V31: i Biscotti del calendario si versano nel saldo di Tullio (21/12, Altea); versato = quanti già versati
 const V31 = [`ALTER TABLE biscotti_fatti ADD COLUMN versato INTEGER NOT NULL DEFAULT 0`];
+// V33: sfida scherzosa del 25 (23/12, Altea): giusta = -1 vuol dire "tutte giuste"; rivela = {testo, subito}
+const V33 = [`ALTER TABLE days ADD COLUMN rivela TEXT`];
 // V32: sfondo tolto dalle immagini dei premi (23/12, Altea): orig è l'immagine com'era, per rimetterla
 const V32 = [`ALTER TABLE premio_img ADD COLUMN orig BLOB`, `ALTER TABLE premio_img ADD COLUMN orig_mime TEXT`];
 const V30 = [
@@ -277,7 +279,7 @@ const V15 = [
   `UPDATE editions SET aiutanti_intro = REPLACE(aiutanti_intro, 'Vuoi aiutare il postino a riempire la sua sacca? Offri un premio per il calendario: un oggetto in gioco oppure dei GIL.', 'Starlight si avvicina e Tullio vuole che a dicembre, ogni giorno, qualcuno della community trovi un regalo nel calendario dell''Avvento. Da solo però non ce la fa: vuoi aiutarlo a riempire la sua dispensa dei doni? Offri un premio: un oggetto in gioco oppure dei GIL.')`,
   `UPDATE editions SET aiutanti_intro = REPLACE(aiutanti_intro, 'Aiutante del postino', 'Aiutante di Tullio')`,
 ];
-const MIGRATIONS = { 1: V1, 2: V2, 3: V3, 4: V4, 5: V5, 6: V6, 7: V7, 8: V8, 9: V9, 10: V10, 11: V11, 12: V12, 13: V13, 14: V14, 15: V15, 16: V16, 17: V17, 18: V18, 19: V19, 20: V20, 21: V21, 22: V22, 23: V23, 24: V24, 25: V25, 26: V26, 27: V27, 28: V28, 29: V29, 30: V30, 31: V31, 32: V32 };
+const MIGRATIONS = { 1: V1, 2: V2, 3: V3, 4: V4, 5: V5, 6: V6, 7: V7, 8: V8, 9: V9, 10: V10, 11: V11, 12: V12, 13: V13, 14: V14, 15: V15, 16: V16, 17: V17, 18: V18, 19: V19, 20: V20, 21: V21, 22: V22, 23: V23, 24: V24, 25: V25, 26: V26, 27: V27, 28: V28, 29: V29, 30: V30, 31: V31, 32: V32, 33: V33 };
 
 const COME_FUNZIONA_2026 = `Ogni giorno alle 00:00 si apre una busta con un nuovo capitolo della storia.
 
