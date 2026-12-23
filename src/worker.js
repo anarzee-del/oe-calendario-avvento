@@ -1,4 +1,5 @@
 // Calendario dell'Avvento di Our Elysion — worker principale (API)
+import { mancanze } from "./mancanze.js";
 import { prendiDaSito, mandaAlSito } from "./profilo-comune.js";
 import { ensureSchema, currentEdition } from "./db.js";
 import { handleAuth, currentUser, getCookie } from "./auth.js";
@@ -223,6 +224,7 @@ async function route(req, env, url, user, ed, ctx) {
       return json({ ok: true });
     }
 
+    if (p === "/api/admin/mancanze" && m === "GET") return json(await mancanze(env, today(url, user, env)));
     if (p === "/api/admin/giorni" && m === "GET") {
       const { results } = await env.DB.prepare(
         "SELECT edition,n,tipo,etichetta,titolo,testo,fuoco,domanda,risposte,giusta,stato_capitolo,img_ver,video_ver,updated_at,updated_by,lettera FROM days WHERE edition=? ORDER BY n"

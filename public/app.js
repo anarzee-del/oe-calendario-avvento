@@ -555,14 +555,32 @@ async function vStaff() {
   const se = S.dati.staff_ed, suVera = se && se.vista !== se.prova;
   const vista = se ? `<div class="staff-vista ${suVera ? "vera" : ""}"><span>${suVera ? "Stai lavorando sul <b>calendario vero</b> di dicembre." : "Stai guardando la <b>prova generale</b>. Per scrivere capitoli e caricare immagini di dicembre passa al calendario vero."}</span>
     <button class="btn piccolo ${suVera ? "" : "sec"}" data-act="vista-ed" data-v="${suVera ? "" : se.vera}">${suVera ? "Torna alla prova" : "Vai al calendario vero"}</button></div>` : "";
-  const head = `${vista}<div class="staff"><nav class="staff-nav" aria-label="Sezioni staff">${nav.map(([k, t]) => `<button data-sez="${k}" aria-current="${S.staffSez === k}">${t}</button>`).join("")}
+  const head = `${vista}<div id="staff-mancanze"></div><div class="staff"><nav class="staff-nav" aria-label="Sezioni staff">${nav.map(([k, t]) => `<button data-sez="${k}" aria-current="${S.staffSez === k}">${t}</button>`).join("")}
 </nav><section id="staff-corpo"><p class="caricamento">Caricamento…</p></section></div>`;
   return head;
+}
+
+// Immagini mancanti a ridosso dell'apertura: avviso in cima a ogni sezione (23/12, idea di Altea)
+async function mostraMancanze() {
+  let x;
+  try { x = await api(conSim("/api/admin/mancanze")); } catch { return; } // è solo un promemoria: il resto dell'area staff funziona lo stesso
+  const box = $("#staff-mancanze"); if (!box) return;
+  const premi = S.staffSez === "premi" ? [] : x.premi; // in "Premi e aiutanti" c'è già l'elenco completo
+  if (!x.attivo || !(x.buste.length + premi.length)) { box.innerHTML = ""; return; }
+  const oggi = x.oggi_n, suVera = S.dati.edizione.anno === x.anno;
+  const quando = oggi ? "Il calendario è in corso" : x.tra === 1 ? "Il calendario apre domani" : `Il calendario apre tra ${x.tra} giorni`;
+  const giorno = (n) => `giorno ${n}${n === oggi ? " (oggi)" : oggi && n === oggi + 1 ? " (domani)" : ""}`;
+  const busta = (n) => suVera ? `<button type="button" class="btn quieto piccolo" data-staffday="${n}" data-da-avviso>${giorno(n)}</button>` : `<span>${giorno(n)}</span>`;
+  box.innerHTML = `<div class="avviso mancanze" role="status"><div><b>${quando}: mancano delle immagini</b>
+    ${x.buste.length ? `<p>${x.buste.length === 1 ? "1 busta" : `${x.buste.length} buste`} da aprire senza immagine:</p><p class="fila">${x.buste.map(busta).join("")}</p>` : ""}
+    ${premi.length ? `<p>${premi.length === 1 ? "1 premio" : `${premi.length} premi`} senza immagine: ${premi.map((p) => `<b>${esc(p.etichetta)}</b> · ${p.giorni.map(giorno).join(", ")}`).join("; ")}</p>${suVera ? `<p><button type="button" class="btn sec piccolo" data-act="premi-senza-img">Vai ai premi senza immagine</button></p>` : ""}` : ""}
+    ${suVera ? "" : `<p class="aiuto">Riguarda il calendario vero: per caricarle passa a quello con il pulsante qui sopra.</p>`}</div></div>`;
 }
 
 async function riempiStaff() {
   const corpo = $("#staff-corpo");
   if (!corpo) return;
+  mostraMancanze();
   if (S.staffSez === "testi") { corpo.innerHTML = formTesti(); api("/api/invito").then((r) => { const i = $("#t-invito"); if (i && !i.value) i.value = r.link || ""; }).catch(() => {}); return; }
   if (S.staffSez === "premi") return riempiPremi();
   if (S.staffSez === "registro") return riempiRegistro();
@@ -799,7 +817,7 @@ async function francobollo(img, fuoco) {
   c.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
   return toBlob(c, 0.8);
 }
-function aggiornaImgEditor(n, ver) {
+function aggiornaImgEditor(n, ver) { mostraMancanze();
   const g = giornoAdmin(n); if (g) g.img_ver = ver;
   $("#ed-full").innerHTML = ver ? `<img src="/api/img/${n}/full?v=${ver}" alt="Immagine attuale">` : "Nessuna immagine";
   $("#ed-fb").innerHTML = ver ? `<span class="fb"><span class="fb-in" style="display:block"><img src="/api/img/${n}/thumb?v=${ver}" alt="Francobollo"></span></span>` : "";
@@ -854,11 +872,13 @@ document.addEventListener("click", async (e) => {
   const sez = e.target.closest("[data-sez]");
   if (sez) { S.staffSez = sez.dataset.sez; S.staffGiorno = null; if (sez.dataset.cerca != null) S.regFiltro = { chi: "", q: sez.dataset.cerca }; render(); return; }
   const sd = e.target.closest("[data-staffday]");
+  if (sd && "daAvviso" in sd.dataset) { S.staffSez = "giorni"; S.staffGiorno = Number(sd.dataset.staffday); render(); return; }
   if (sd) { S.staffGiorno = Number(sd.dataset.staffday); riempiStaff(); window.scrollTo({ top: $("#vista").offsetTop - 10 }); return; }
   const a = e.target.closest("[data-act]");
   if (!a) return;
   const act = a.dataset.act;
   if (act === "esci") { await api("/api/auth/logout", { method: "POST" }).catch(() => {}); location.hash = "calendario"; carica(); }
+  if (act === "premi-senza-img") { S.staffSez = "premi"; S.filtroDoni = "senzaimg"; render(); return; }
   if (act === "lista-giorni") { S.staffGiorno = null; riempiStaff(); }
   if (act === "anteprima") { if (S.dati.oggi < a.dataset.data) { setSim(a.dataset.data); await carica(); } }
   if (act === "rimuovi-img") {
@@ -1070,7 +1090,7 @@ function aggiornaImgPremio(d, ver) {
   const ora = $(`#dono-img-${d.id}`), b = $(`#sfondo-${d.id}`);
   if (ora) ora.innerHTML = `<img src="/api/img/premio/${d.id}?v=${ver}" alt="">`;
   if (b) b.innerHTML = bottoneSfondo(d);
-  $(`#manca-${d.id}`)?.remove();
+  $(`#manca-${d.id}`)?.remove(); mostraMancanze();
 }
 async function caricaImgPremio(t) {
   if (!t.files[0]) return;

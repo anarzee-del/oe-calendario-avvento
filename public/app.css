@@ -466,3 +466,6 @@ body.vista-albo main,body.vista-albo footer{position:relative}
   .notte::before{left:23px}
   .luce{width:48px;height:48px;font-size:24px}
 }
+.mancanze{border-color:#E8962A;border-left-width:5px}
+.mancanze p{margin:6px 0 0}
+.mancanze .fila{display:flex;flex-wrap:wrap;gap:6px}
