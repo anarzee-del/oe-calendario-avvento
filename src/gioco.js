@@ -119,14 +119,20 @@ export async function contaLettere(env, year) {
 // Premi di un giorno estratto, con immagine, dettagli e vincitori
 // staff=true aggiunge il nome utente Discord dei vincitori (solo per l'area staff)
 export async function premiEstratti(env, year, n, staff = false) {
-  const assegn = (await assegnazioniPerGiorno(env, year)).get(n) || [];
-  const { results: vinc } = await env.DB.prepare(
+  return (await premiEdizione(env, year, staff, n)).get(n) || [];
+}
+// Premi e vincitori di tutta l'edizione (o di un giorno solo): sempre due letture del database. (23/12, segnalato da Altea)
+// L'albo ne faceva due per ogni giorno, una dopo l'altra, e a fine calendario ci metteva quasi 6 secondi.
+export async function premiEdizione(env, year, staff = false, soloGiorno = null) {
+  const [perGiorno, { results: vinc }] = await Promise.all([assegnazioniPerGiorno(env, year), env.DB.prepare(
     `SELECT v.id, v.assegnazione_id, v.user_id, v.consegnato, COALESCE(NULLIF(u.pg,''), u.global_name, u.username) AS nome, u.username,
        EXISTS(SELECT 1 FROM donazioni d WHERE d.edition=v.edition AND d.user_id=v.user_id AND d.stato='ricevuta' AND d.anonimo=0) AS aiutante
      FROM vincite v JOIN users u ON u.id = v.user_id
-     WHERE v.edition=? AND v.giorno=? ORDER BY v.id`
-  ).bind(year, n).all();
-  return assegn.map((a) => ({
+     WHERE v.edition=?1 AND (?2 IS NULL OR v.giorno=?2) ORDER BY v.id`
+  ).bind(year, soloGiorno).all()]);
+  const per = new Map();
+  for (const v of vinc) { if (!per.has(v.assegnazione_id)) per.set(v.assegnazione_id, []); per.get(v.assegnazione_id).push(v); }
+  const premio = (a) => ({
     id: a.a_id,
     etichetta: etichettaATesta(a, a.a_testa),
     categoria: a.categoria || (a.tipo === "gil" ? "GIL" : "Premio"),
@@ -134,8 +140,9 @@ export async function premiEstratti(env, year, n, staff = false) {
     immagine: a.img_ver ? `/api/img/premio/${a.id}?v=${a.img_ver}` : null,
     offerto: donatorePubblico(a).frase,
     posti: a.vincitori,
-    vincitori: vinc.filter((v) => v.assegnazione_id === a.a_id).map((v) => ({ id: v.user_id, nome: v.nome, ...(staff ? { username: v.username } : {}), vincita: v.id, consegnato: v.consegnato, aiutante: !!v.aiutante })),
-  }));
+    vincitori: (per.get(a.a_id) || []).map((v) => ({ id: v.user_id, nome: v.nome, ...(staff ? { username: v.username } : {}), vincita: v.id, consegnato: v.consegnato, aiutante: !!v.aiutante })),
+  });
+  return new Map([...perGiorno].filter(([g]) => soloGiorno == null || g === soloGiorno).map(([g, l]) => [g, l.map(premio)]));
 }
 
 /* ---------- API ---------- */
@@ -182,8 +189,8 @@ export async function handleGioco(req, env, url, user, ed, oggi, oggiRealeData) 
       : ed;
     if (!e) return err(404, "Edizione non trovata");
     const estratti = [...(await giorniEstratti(env, e.year))].sort((a, b) => a - b);
-    const giorni = [];
-    for (const n of estratti) giorni.push({ n, data: editionDays(e)[n - 1]?.data, premi: await premiEstratti(env, e.year, n) });
+    const premi = await premiEdizione(env, e.year), date = editionDays(e);
+    const giorni = estratti.map((n) => ({ n, data: date[n - 1]?.data, premi: premi.get(n) || [] }));
     return json({ anno: e.year, anni: [...new Set([ed.year, ...anni.map((x) => x.edition)])].filter((y) => y < 9000 || y === ed.year).sort((a, b) => b - a), giorni });
   }
 
@@ -215,7 +222,7 @@ export async function handleGioco(req, env, url, user, ed, oggi, oggiRealeData) 
     const assegn = await assegnazioniPerGiorno(env, ed.year);
     const { results: estr } = await env.DB.prepare("SELECT * FROM estrazioni WHERE edition=?").bind(ed.year).all();
     const { results: conti } = await env.DB.prepare("SELECT p.giorno, SUM(u.tester=0) AS c, SUM(u.tester=1) AS t FROM partecipazioni p JOIN users u ON u.id = p.user_id WHERE p.edition=? GROUP BY p.giorno").bind(ed.year).all();
-    const out = [];
+    const out = [], premiTutti = await premiEdizione(env, ed.year, true);
     for (const d of editionDays(ed)) {
       const e = estr.find((x) => x.giorno === d.n);
       const posti = (assegn.get(d.n) || []).reduce((s, a) => s + a.vincitori, 0);
@@ -226,7 +233,7 @@ export async function handleGioco(req, env, url, user, ed, oggi, oggiRealeData) 
         stato: e ? "estratta" : d.data < oggiReale ? "da_estrarre" : d.data === oggiReale ? "in_corso" : "futura",
         eseguita_at: e?.eseguita_at || null, eseguita_da: e?.eseguita_da || null,
         log: e ? JSON.parse(e.log || "[]") : [],
-        premi: e ? await premiEstratti(env, ed.year, d.n, true) : [],
+        premi: e ? premiTutti.get(d.n) || [] : [],
       });
     }
     const { results: classifica } = await env.DB.prepare(
