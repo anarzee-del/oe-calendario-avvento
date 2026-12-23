@@ -1027,6 +1027,41 @@ async function vAiutanti() {
     <div class="sotto" style="margin-top:0"><div style="display:grid;gap:24px">${modulo}${mie}</div>${grazie}</div>`;
 }
 
+// Immagine di un premio. (23/12) L'ascoltatore sta sul campo stesso e dopo il caricamento si aggiorna solo quella scheda: prima si
+// ridisegnava tutta la pagina e, se intanto era aperta la finestra per scegliere l'immagine dopo, quella scelta si perdeva in silenzio.
+const premiSenzaImg = (a) => a.donazioni.filter((d) => d.stato === "ricevuta" && !d.img_ver);
+async function caricaImgPremio(t) {
+  if (!t.files[0]) return;
+  const id = t.dataset.id, d = S.adminDoni?.donazioni.find((x) => String(x.id) === id), nome = d?.etichetta || "premio";
+  const url = URL.createObjectURL(t.files[0]), box = $(`#dono-img-${id}`);
+  if (box) box.innerHTML = `<span class="aiuto">Carico…</span>`;
+  try {
+    const img = await caricaImmagine(url);
+    const w = Math.min(800, img.naturalWidth), h = Math.round(img.naturalHeight * (w / img.naturalWidth));
+    const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(img, 0, 0, w, h);
+    const fd = new FormData(); fd.append("img", await toBlob(c, 0.82), "img");
+    await api(`/api/admin/donazione/${id}/immagine`, { method: "PUT", body: fd });
+    if (d) d.img_ver = (d.img_ver || 0) + 1;
+    toast(`Immagine salvata: ${nome}`);
+    const ora = $(`#dono-img-${id}`);
+    if (ora) ora.innerHTML = `<img src="/api/img/premio/${id}?v=${d?.img_ver || Date.now()}" alt="">`;
+    $(`#manca-${id}`)?.remove();
+    avvisoImmagini();
+  } catch (err) {
+    const ora = $(`#dono-img-${id}`);
+    if (ora) ora.innerHTML = `<span class="aiuto" style="color:var(--err)">Non salvata: riprova</span>`;
+    toast(`${nome}: immagine NON salvata. ${err.message || "Non riesco a leggere questa immagine"}`);
+  } finally { URL.revokeObjectURL(url); }
+}
+function avvisoImmagini() {
+  const box = $("#premi-senza-img"); if (!box) return;
+  const m = premiSenzaImg(S.adminDoni);
+  box.innerHTML = m.length ? `<div class="avviso" style="margin:14px 0 0"><div><b>${m.length === 1 ? "Un premio è senza immagine" : `${m.length} premi sono senza immagine`}</b>
+    <p>Nell'albo e nelle storie di Instagram ${m.length === 1 ? "comparirà" : "compariranno"} senza foto: ${m.map((d) => `<b>${esc(d.etichetta)}</b>${d.assegnazioni.length ? ` (${d.assegnazioni.map((x) => `giorno ${x.giorno}`).join(", ")})` : ""}`).join(" · ")}. Si ${m.length === 1 ? "può" : "possono"} aggiungere anche dopo l'estrazione.</p></div></div>`
+    : conta0(S.adminDoni) ? `<p class="aiuto" style="margin:12px 0 0">✓ Tutti i premi ricevuti hanno la loro immagine.</p>` : "";
+}
+const conta0 = (a) => a.donazioni.some((d) => d.stato === "ricevuta");
+
 async function riempiPremi() {
   const corpo = $("#staff-corpo");
   let a, giorni;
@@ -1037,8 +1072,8 @@ async function riempiPremi() {
   const conta = (st) => a.donazioni.filter((d) => d.stato === st).length;
   const conPremio = new Set(a.donazioni.flatMap((d) => d.assegnazioni.map((x) => x.giorno)));
   const posti = a.donazioni.reduce((s, d) => s + d.assegnazioni.reduce((t, x) => t + x.vincitori, 0), 0);
-  const lista = a.donazioni.filter((d) => f === "tutte" || d.stato === f || (f === "libere" && d.stato === "ricevuta" && d.usati < d.totale));
-  const filtri = [["tutte", "Tutte", a.donazioni.length], ["offerta", "Da valutare", conta("offerta")], ["accettata", "Accettate, da ricevere", conta("accettata")], ["libere", "Ricevute da assegnare", a.donazioni.filter((d) => d.stato === "ricevuta" && d.usati < d.totale).length], ["rifiutata", "Non accolte", conta("rifiutata")]];
+  const lista = a.donazioni.filter((d) => f === "tutte" || d.stato === f || (f === "libere" && d.stato === "ricevuta" && d.usati < d.totale) || (f === "senzaimg" && d.stato === "ricevuta" && !d.img_ver));
+  const filtri = [["tutte", "Tutte", a.donazioni.length], ["offerta", "Da valutare", conta("offerta")], ["accettata", "Accettate, da ricevere", conta("accettata")], ["libere", "Ricevute da assegnare", a.donazioni.filter((d) => d.stato === "ricevuta" && d.usati < d.totale).length], ["senzaimg", "Senza immagine", premiSenzaImg(a).length], ["rifiutata", "Non accolte", conta("rifiutata")]];
   corpo.innerHTML = `<h2>Premi e aiutanti</h2><p class="intro">Le offerte della community e i premi dello staff. Raccolta della community ${a.da ? `dal ${dataLunga(a.da)} ` : ""}fino al ${dataLunga(a.fino)}${a.prima ? " (non ancora aperta)" : a.aperte ? "" : " (chiusa)"}.</p>
   <div class="stats">
     <div class="stat"><b>${conta("offerta")}</b><span>Da valutare</span></div>
@@ -1047,6 +1082,7 @@ async function riempiPremi() {
     <div class="stat"><b>${conPremio.size}/${giorni.length}</b><span>Giorni con premi</span></div>
     <div class="stat"><b>${posti}</b><span>Vincitori previsti in tutto</span></div>
   </div>
+  <div id="premi-senza-img"></div>
   ${conta("ricevuta") ? `<p style="margin:12px 0 0"><button class="btn sec piccolo" data-act="copia-ricevuti">Copia l'elenco dei premi ricevuti (${conta("ricevuta")})</button></p>` : ""}
   <div class="fila filtri" role="group" aria-label="Filtra">${filtri.map(([k, t, n]) => `<button class="btn ${f === k ? "" : "sec"} piccolo" data-act="filtro-doni" data-f="${k}">${t} · ${n}</button>`).join("")}</div>
   <div class="doni" style="margin-top:14px">${lista.length ? lista.map((d) => cardDono(d, giorni)).join("") : `<p class="prossimamente">Nessun dono in questo elenco.</p>`}</div>
@@ -1057,6 +1093,8 @@ async function riempiPremi() {
       <label class="scelta" for="s-anon" style="margin-bottom:14px"><input type="checkbox" id="s-anon"> Mostra come anonimo</label>
       <button class="btn" type="submit">Aggiungi come ricevuto</button>
     </form></details>`;
+  corpo.querySelectorAll('[data-act-change="img-premio"]').forEach((t) => t.addEventListener("change", () => caricaImgPremio(t)));
+  avvisoImmagini();
 }
 
 function cardDono(d, giorni) {
@@ -1067,7 +1105,7 @@ function cardDono(d, giorni) {
   const fmt = (x) => gil ? Number(x).toLocaleString("it-IT") + " GIL" : x + (x === 1 ? " copia" : " copie");
   const ric = d.stato === "ricevuta";
   return `<div class="dono">
-    <div class="dono-t"><b>${esc(d.etichetta)}</b><span class="fila">${pill(c, t)}${d.anonimo ? pill("", "Anonimo") : ""}</span></div>
+    <div class="dono-t"><b>${esc(d.etichetta)}</b><span class="fila">${pill(c, t)}${ric && !d.img_ver ? `<span id="manca-${d.id}">${pill("warn", "Senza immagine")}</span>` : ""}${d.anonimo ? pill("", "Anonimo") : ""}</span></div>
     <p class="dono-chi">Da ${chi}</p>
     <p class="aiuto">Sul sito: "${esc(d.pubblico)}" · registrata il ${dataOra(d.created_at)}${d.gestita_da ? " · ultima modifica: " + esc(d.gestita_da) : ""}</p>
     ${d.nota ? `<p class="dono-nota">“${esc(d.nota)}”</p>` : ""}
@@ -1080,9 +1118,9 @@ function cardDono(d, giorni) {
         <p class="aiuto" style="margin:0">Cambia ovunque: nelle buste, nell'albo e nell'elenco dei premi. Chi l'ha offerto non riceve avvisi.</p>
       </form></details>
     <div class="fila"><label class="aiuto" for="cat-${d.id}">Categoria</label><select id="cat-${d.id}" data-act-change="categoria" data-id="${d.id}">${d.categoria ? "" : `<option value="">Da scegliere</option>`}${(S.categorie || []).map((k) => `<option ${d.categoria === k ? "selected" : ""}>${k}</option>`).join("")}</select></div>
-    ${ric ? `<details class="dono-extra"><summary>Immagine e descrizione per dopo l'estrazione</summary>
+    ${ric ? `<details class="dono-extra" ${d.img_ver ? "" : "open"}><summary>Immagine e descrizione per dopo l'estrazione</summary>
       <div class="dono-media">
-        <div class="dono-img">${d.img_ver ? `<img src="/api/img/premio/${d.id}?v=${d.img_ver}" alt="">` : `<span class="aiuto">Nessuna immagine</span>`}</div>
+        <div class="dono-img" id="dono-img-${d.id}">${d.img_ver ? `<img src="/api/img/premio/${d.id}?v=${d.img_ver}" alt="">` : `<span class="aiuto">Nessuna immagine</span>`}</div>
         <div style="display:grid;gap:8px;min-width:0">
           <label class="aiuto" for="img-${d.id}">${d.img_ver ? "Sostituisci l'immagine" : "Carica un'immagine"}</label><input type="file" id="img-${d.id}" accept="image/*" data-act-change="img-premio" data-id="${d.id}">
           ${d.img_ver ? `<button type="button" class="btn quieto piccolo" data-act="togli-img-premio" data-id="${d.id}" style="justify-self:start">Togli l'immagine</button>` : ""}
@@ -1115,18 +1153,6 @@ document.addEventListener("change", async (e) => {
   if (t.dataset.actChange === "categoria") {
     try { await putJson(`/api/admin/donazione/${t.dataset.id}`, { categoria: t.value }); toast("Categoria aggiornata"); riempiPremi(); }
     catch (err) { toast(err.message); }
-  }
-  if (t.dataset.actChange === "img-premio" && t.files[0]) {
-    const url = URL.createObjectURL(t.files[0]);
-    try {
-      const img = await caricaImmagine(url);
-      const w = Math.min(800, img.naturalWidth), h = Math.round(img.naturalHeight * (w / img.naturalWidth));
-      const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(img, 0, 0, w, h);
-      const fd = new FormData(); fd.append("img", await toBlob(c, 0.82), "img");
-      await api(`/api/admin/donazione/${t.dataset.id}/immagine`, { method: "PUT", body: fd });
-      toast("Immagine del premio caricata"); riempiPremi();
-    } catch (err) { toast(err.message || "Non riesco a leggere questa immagine"); }
-    finally { URL.revokeObjectURL(url); }
   }
 });
 
