@@ -93,6 +93,7 @@ async function carica() {
 
 /* ---------- testata ---------- */
 function renderTesta() {
+  document.body.classList.toggle("vista-albo", S.vista === "albo"); // l'albo è una pagina di notte
   const d = S.dati, ed = d.edizione;
   $("#brand-anno").textContent = ed.marchio || "Avvento " + ed.anno;
   $("#sottotitolo").textContent = ed.sottotitolo || "";
@@ -837,7 +838,7 @@ window.addEventListener("hashchange", async () => {
   // disegna subito con i dati che abbiamo, poi aggiorna in silenzio
   renderTesta(); render();
   $("#vista").focus({ preventScroll: true });
-  window.scrollTo({ top: Math.max(0, $(".testata").offsetHeight - 10), behavior: "smooth" });
+  window.scrollTo({ top: S.vista === "albo" ? 0 : Math.max(0, $(".testata").offsetHeight - 10), behavior: "smooth" });
   if (S.vista === "profilo" || S.vista === "calendario") {
     const vista = S.vista, prima = JSON.stringify(S.dati);
     try {
@@ -1229,18 +1230,58 @@ document.addEventListener("submit", async (e) => {
 });
 
 /* ---------- albo, il mio dicembre, estrazioni ---------- */
+// "La notte delle estrazioni": i vincitori dell'ultima notte sulle palline, le notti prima lungo i fili di luci.
+// Dove manca la foto del premio c'è il disegno della sua categoria.
+const ALBO_SIMBOLI = { "GIL": "gil", "Orchestrion roll": "roll", "Minion": "minion", "Mount": "mount", "Glamour": "abito", "Fashion Accessories": "abito", "Emoticon": "gesto" };
+const ALBO_SVG = `<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute"><symbol id="alb-gil" viewBox="0 0 48 48"><circle cx="24" cy="24" r="17" fill="#F4C766" stroke="#8A5A12" stroke-width="2.5"/><circle cx="24" cy="24" r="11.5" fill="none" stroke="#8A5A12" stroke-width="1.5"/><path d="M24 16v16M20 20h6a3 3 0 0 1 0 6h-4" fill="none" stroke="#8A5A12" stroke-width="2.5" stroke-linecap="round"/></symbol><symbol id="alb-roll" viewBox="0 0 48 48"><path d="M12 9h24v26a5 5 0 0 1-5 5H13a5 5 0 0 0 5-5V9" fill="#FFF7EA" stroke="#14324A" stroke-width="2.5" stroke-linejoin="round"/><path d="M24 29V17l7-2v11" fill="none" stroke="#1576AE" stroke-width="2.5"/><circle cx="22" cy="29" r="2.8" fill="#1576AE"/><circle cx="29" cy="26" r="2.8" fill="#1576AE"/></symbol><symbol id="alb-minion" viewBox="0 0 48 48"><ellipse cx="24" cy="31" rx="10" ry="8.5" fill="#6CC3EE" stroke="#14324A" stroke-width="2.5"/><g fill="#6CC3EE" stroke="#14324A" stroke-width="2.5"><circle cx="11" cy="21" r="4"/><circle cx="19" cy="13" r="4"/><circle cx="29" cy="13" r="4"/><circle cx="37" cy="21" r="4"/></g></symbol><symbol id="alb-mount" viewBox="0 0 48 48"><path d="M13 39c-5-9-5-29 11-29s16 20 11 29h-7c5-8 5-21-4-21s-9 13-4 21Z" fill="#E8962A" stroke="#14324A" stroke-width="2.5" stroke-linejoin="round"/><g fill="#14324A"><circle cx="14" cy="21" r="1.5"/><circle cx="34" cy="21" r="1.5"/><circle cx="19" cy="14.5" r="1.5"/><circle cx="29" cy="14.5" r="1.5"/></g></symbol><symbol id="alb-abito" viewBox="0 0 48 48"><path d="M20 14a4 4 0 1 1 4 4v4L7 34a2 2 0 0 0 1 4h32a2 2 0 0 0 1-4L24 22" fill="none" stroke="#B3261E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol><symbol id="alb-gesto" viewBox="0 0 48 48"><path d="M8 11h32v22H24l-8 7v-7H8Z" fill="#BDE6F7" stroke="#14324A" stroke-width="2.5" stroke-linejoin="round"/><path d="M18 24c3 4 9 4 12 0M19 18v1M29 18v1" fill="none" stroke="#14324A" stroke-width="2.8" stroke-linecap="round"/></symbol><symbol id="alb-dono" viewBox="0 0 48 48"><path d="M10 22h28v17H10Z" fill="#B3261E" stroke="#14324A" stroke-width="2.5"/><path d="M7 15h34v7H7Z" fill="#CF4A3F" stroke="#14324A" stroke-width="2.5"/><path d="M24 15v24M24 15c-3-8-12-7-10-2 1 2 6 2 10 2 4 0 9 0 10-2 2-5-7-6-10 2Z" fill="none" stroke="#F6D98A" stroke-width="2.6"/></symbol></svg>`;
+const ALBO_STELLE = `<svg class="notte-stelle" viewBox="0 0 1280 900" preserveAspectRatio="xMidYMin slice" aria-hidden="true" focusable="false"><circle cx="668" cy="159" r="1.4" opacity="0.8"/><circle cx="103" cy="79" r="2.6" opacity="0.8"/><circle cx="197" cy="379" r="1.4" opacity="0.35"/><circle cx="1044" cy="224" r="1" opacity="0.35"/><circle cx="893" cy="433" r="1" opacity="0.35"/><circle cx="190" cy="569" r="1.4" opacity="0.35"/><circle cx="1163" cy="131" r="1" opacity="0.8"/><circle cx="1198" cy="68" r="1.4" opacity="0.8"/><circle cx="817" cy="55" r="1" opacity="0.35"/><circle cx="1145" cy="884" r="1" opacity="0.5"/><circle cx="863" cy="152" r="1.4" opacity="0.35"/><circle cx="1174" cy="320" r="1.4" opacity="0.8"/><circle cx="375" cy="110" r="1.4" opacity="0.8"/><circle cx="389" cy="386" r="1" opacity="0.8"/><circle cx="133" cy="582" r="1" opacity="0.8"/><circle cx="426" cy="513" r="2" opacity="0.8"/><circle cx="880" cy="800" r="1" opacity="0.5"/><circle cx="1204" cy="469" r="1" opacity="0.5"/><circle cx="513" cy="818" r="1" opacity="0.8"/><circle cx="504" cy="88" r="1.4" opacity="0.5"/><circle cx="1080" cy="511" r="1" opacity="0.8"/><circle cx="924" cy="299" r="1.4" opacity="0.35"/><circle cx="246" cy="529" r="1.4" opacity="0.35"/><circle cx="705" cy="160" r="1.4" opacity="0.5"/><circle cx="85" cy="689" r="1" opacity="0.8"/><circle cx="1178" cy="813" r="2.6" opacity="0.5"/><circle cx="701" cy="716" r="1" opacity="0.8"/><circle cx="1022" cy="598" r="2.6" opacity="0.5"/><circle cx="145" cy="865" r="1" opacity="0.5"/><circle cx="975" cy="718" r="2" opacity="0.35"/><circle cx="129" cy="753" r="2" opacity="0.5"/><circle cx="1188" cy="702" r="2.6" opacity="0.5"/><circle cx="587" cy="738" r="1.4" opacity="0.8"/><circle cx="715" cy="28" r="1.4" opacity="0.5"/><circle cx="349" cy="630" r="1" opacity="0.5"/><circle cx="125" cy="228" r="2.6" opacity="0.5"/><circle cx="269" cy="761" r="1" opacity="0.5"/><circle cx="805" cy="897" r="1.4" opacity="0.35"/><circle cx="345" cy="464" r="1.4" opacity="0.8"/><circle cx="574" cy="145" r="2.6" opacity="0.5"/><circle cx="1131" cy="290" r="2" opacity="0.5"/><circle cx="739" cy="704" r="1.4" opacity="0.35"/><circle cx="314" cy="89" r="1" opacity="0.35"/><circle cx="480" cy="679" r="1" opacity="0.35"/><circle cx="998" cy="856" r="1.4" opacity="0.35"/><circle cx="543" cy="293" r="1" opacity="0.35"/><circle cx="863" cy="552" r="1" opacity="0.8"/><circle cx="1164" cy="331" r="1" opacity="0.8"/><circle cx="1060" cy="637" r="2" opacity="0.8"/><circle cx="115" cy="472" r="2.6" opacity="0.8"/><circle cx="1150" cy="406" r="1.4" opacity="0.5"/><circle cx="812" cy="111" r="1.4" opacity="0.8"/><circle cx="825" cy="68" r="1" opacity="0.35"/><circle cx="432" cy="456" r="1" opacity="0.35"/><circle cx="701" cy="620" r="1" opacity="0.35"/><circle cx="5" cy="585" r="1" opacity="0.8"/><circle cx="212" cy="377" r="1.4" opacity="0.35"/><circle cx="149" cy="900" r="1" opacity="0.8"/><circle cx="775" cy="157" r="2" opacity="0.5"/><circle cx="716" cy="621" r="1" opacity="0.5"/><circle cx="256" cy="123" r="2.6" opacity="0.5"/><circle cx="959" cy="496" r="1.4" opacity="0.5"/><circle cx="180" cy="152" r="1" opacity="0.8"/><circle cx="706" cy="763" r="1" opacity="0.5"/><circle cx="335" cy="533" r="1" opacity="0.35"/><circle cx="1086" cy="375" r="1" opacity="0.8"/><circle cx="1117" cy="32" r="2.6" opacity="0.8"/><circle cx="615" cy="663" r="2.6" opacity="0.35"/><circle cx="539" cy="535" r="1" opacity="0.35"/><circle cx="733" cy="795" r="1" opacity="0.8"/><circle cx="1114" cy="802" r="1.4" opacity="0.5"/><circle cx="461" cy="632" r="2.6" opacity="0.35"/><circle cx="495" cy="842" r="1.4" opacity="0.8"/><circle cx="469" cy="209" r="1.4" opacity="0.5"/><circle cx="733" cy="753" r="1" opacity="0.35"/><circle cx="577" cy="488" r="1" opacity="0.35"/><circle cx="1244" cy="357" r="1.4" opacity="0.8"/><circle cx="720" cy="378" r="1" opacity="0.35"/><circle cx="214" cy="237" r="1.4" opacity="0.35"/><circle cx="696" cy="214" r="1.4" opacity="0.8"/><circle cx="1254" cy="865" r="1" opacity="0.5"/><circle cx="709" cy="823" r="2" opacity="0.35"/><circle cx="250" cy="402" r="2.6" opacity="0.8"/><circle cx="413" cy="494" r="1" opacity="0.5"/><circle cx="685" cy="93" r="2.6" opacity="0.8"/><circle cx="815" cy="479" r="1.4" opacity="0.8"/><circle cx="178" cy="747" r="1" opacity="0.35"/><circle cx="265" cy="33" r="1" opacity="0.8"/><circle cx="958" cy="830" r="2" opacity="0.35"/><circle cx="1257" cy="851" r="1.4" opacity="0.5"/><circle cx="722" cy="164" r="1.4" opacity="0.8"/><circle cx="273" cy="26" r="1" opacity="0.8"/><circle cx="215" cy="544" r="2" opacity="0.35"/><circle cx="893" cy="897" r="1" opacity="0.35"/><circle cx="62" cy="262" r="1" opacity="0.5"/><circle cx="1031" cy="251" r="2.6" opacity="0.8"/><circle cx="672" cy="270" r="1.4" opacity="0.5"/><circle cx="273" cy="67" r="2" opacity="0.5"/><circle cx="943" cy="683" r="1.4" opacity="0.8"/><circle cx="866" cy="851" r="1.4" opacity="0.35"/><circle cx="1094" cy="160" r="1.4" opacity="0.8"/><circle cx="43" cy="898" r="1.4" opacity="0.35"/><circle cx="1251" cy="9" r="2.6" opacity="0.35"/><circle cx="357" cy="149" r="1.4" opacity="0.8"/><circle cx="251" cy="574" r="1" opacity="0.5"/><circle cx="1066" cy="548" r="1.4" opacity="0.5"/><circle cx="222" cy="578" r="1" opacity="0.35"/><circle cx="396" cy="288" r="1" opacity="0.35"/><circle cx="1044" cy="468" r="1.4" opacity="0.35"/><circle cx="134" cy="458" r="1" opacity="0.8"/></svg>`;
+const fotoPremio = (p) => p.immagine ? `<img src="${esc(p.immagine)}" alt="" loading="lazy" decoding="async">` : `<svg aria-hidden="true" focusable="false"><use href="#alb-${ALBO_SIMBOLI[p.categoria] || "dono"}"/></svg>`;
+const mioPremio = (p) => { const u = S.dati.utente; return !!u && p.vincitori.some((v) => v.id === u.id); };
+const nomiVincitori = (p) => {
+  const u = S.dati.utente;
+  return p.vincitori.map((v) => `<span class="nv${u && v.id === u.id ? " io" : ""}">${v.aiutante ? esc(v.nome).replace(/\S+$/, (w) => `<span class="nv-fine">${w}${SEGNO()}</span>`) : esc(v.nome)}</span>`).join(", ") || `<span class="nv nessuno">Nessun vincitore</span>`;
+};
+const titoloPremio = (p) => `${esc(p.etichetta)}${p.posti > 1 ? ` (x${p.posti})` : ""}`;
+
+function nottiPrima() {
+  const a = S.albo, f = S.alboFiltro || "";
+  const notti = a.giorni.slice(0, -1).reverse()
+    .map((g) => ({ ...g, premi: f ? g.premi.filter((p) => p.categoria === f) : g.premi })).filter((g) => g.premi.length || !f);
+  const corrente = a.anno === S.dati.edizione.anno;
+  return notti.map((g) => {
+    const num = corrente ? `<a class="luce l${g.n % 4}" href="#casella-${g.n}" aria-label="Apri la busta del giorno ${g.n}">${g.n}</a>` : `<span class="luce l${g.n % 4}">${g.n}</span>`;
+    return `<li class="notte">${num}<div class="notte-premi">${g.premi.map((p) => `<div class="np${mioPremio(p) ? " mio" : ""}"><span class="np-img">${fotoPremio(p)}</span>
+      <div class="np-t"><b>${nomiVincitori(p)}</b><span>${titoloPremio(p)}</span>${p.dettagli ? `<span>${esc(p.dettagli)}</span>` : ""}<small>${esc(p.offerto)}</small></div></div>`).join("") || `<p class="notte-vuota">Nessun premio.</p>`}</div></li>`;
+  }).join("") || `<li class="notte-vuota">Nessun premio di questo tipo nelle notti precedenti.</li>`;
+}
+
 async function vAlbo() {
   const v = $("#vista");
   let a;
   try { a = await api("/api/albo" + (S.alboAnno ? `?anno=${S.alboAnno}` : "")); } catch (e) { v.innerHTML = `<div class="avviso"><p>${esc(e.message)}</p></div>`; return; }
   if (S.vista !== "albo") return;
+  S.albo = a;
   const corrente = a.anno === S.dati.edizione.anno;
-  v.innerHTML = `<div class="pagina-h"><span class="label">${nomeEd({ anno: a.anno })}</span><h2>Albo dei vincitori</h2>
-    <p>Ogni notte a mezzanotte il sito estrae i vincitori del giorno, premiando la costanza: ogni giorno giocato conta.</p>
-    ${a.anni.length > 1 ? `<div class="fila filtri" role="group" aria-label="Edizione">${a.anni.map((y) => `<button class="btn ${y === a.anno ? "" : "sec"} piccolo" data-act="albo-anno" data-anno="${y}">${y}</button>`).join("")}</div>` : ""}</div>
-  ${a.giorni.length ? `<div class="albo">${a.giorni.slice().reverse().map((g) => `<section class="albo-giorno"><h3>${corrente ? `<a href="#casella-${g.n}">Giorno ${g.n}</a>` : `Giorno ${g.n}`} <span class="aiuto">${g.data ? dataLunga(g.data) : ""}</span></h3>
-      <div class="premi">${g.premi.map(cardPremio).join("") || `<p class="sub">Nessun premio.</p>`}</div></section>`).join("")}</div>`
-    : `<div class="pannello"><p>${corrente ? `Ancora nessuna estrazione. I primi vincitori compariranno qui alla mezzanotte tra il ${dataLunga(S.dati.edizione.inizio).replace(/ .*/, "")} e il ${dataLunga(new Date(Date.parse(S.dati.edizione.inizio + "T12:00:00Z") + 86400000).toISOString().slice(0, 10))}, dopo la prima busta, e poi ogni notte fino all'ultima busta.` : "Nessuna estrazione in questa edizione."}</p></div>`}`;
+  const anni = a.anni.length > 1 ? `<div class="notte-filtri" role="group" aria-label="Edizione">${a.anni.map((y) => `<button type="button" aria-pressed="${y === a.anno}" data-act="albo-anno" data-anno="${y}">${y}</button>`).join("")}</div>` : "";
+  if (!a.giorni.length) {
+    v.innerHTML = `${ALBO_STELLE}<div class="notte-albo"><h1>Albo dei vincitori</h1>${anni}<p class="notte-sotto">${corrente ? `Ancora nessuna estrazione. I primi vincitori compariranno qui alla mezzanotte tra il ${dataLunga(S.dati.edizione.inizio).replace(/ .*/, "")} e il ${dataLunga(addGiorni(S.dati.edizione.inizio, 1))}, dopo la prima busta, e poi ogni notte fino all'ultima busta.` : "Nessuna estrazione in questa edizione."}</p></div>`;
+    return;
+  }
+  const ult = a.giorni[a.giorni.length - 1];
+  const stanotte = corrente && ult.data && addGiorni(ult.data, 1) === S.dati.oggi;
+  const prima = a.giorni.slice(0, -1);
+  const cat = [...new Set(prima.flatMap((g) => g.premi.map((p) => p.categoria)))].sort((x, y) => x.localeCompare(y, "it"));
+  if (!cat.includes(S.alboFiltro)) S.alboFiltro = "";
+  v.innerHTML = `${ALBO_SVG}${ALBO_STELLE}<div class="notte-albo">
+    <span class="label">Albo dei vincitori · ${nomeEd({ anno: a.anno })}</span>
+    <h1>${stanotte ? "Stanotte hanno vinto" : "L'ultima notte hanno vinto"}</h1>
+    <p class="notte-sotto">${stanotte ? "Estrazione di mezzanotte, busta" : "Busta"} ${ult.data ? ([8, 11].includes(ult.n) ? "dell'" : "del ") + dataLunga(ult.data) : `del giorno ${ult.n}`}</p>
+    <div class="palline"><svg class="ghirlanda" viewBox="0 0 1160 46" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 4Q580 46 1160 4"/></svg>
+      ${ult.premi.map((p, i) => `<div class="pallina p${i % 4}${mioPremio(p) ? " mio" : ""}"><div class="palla" aria-hidden="true"><i class="filo"></i><i class="cappuccio"></i><span class="sfera"><span>${fotoPremio(p)}</span></span></div>
+        <div class="pallina-t"><b>${nomiVincitori(p)}</b><span>${titoloPremio(p)}</span>${p.dettagli ? `<span>${esc(p.dettagli)}</span>` : ""}<small>${esc(p.offerto)}</small></div></div>`).join("") || `<p class="notte-vuota">Nessun premio.</p>`}</div>
+    ${anni}
+    ${prima.length ? `<div class="notte-testa"><h2>Le notti precedenti</h2>${cat.length > 1 ? `<div class="notte-filtri" role="group" aria-label="Filtra per tipo di premio">${["", ...cat].map((c) => `<button type="button" aria-pressed="${c === S.alboFiltro}" data-act="albo-filtro" data-cat="${esc(c)}">${esc(c || "Tutti")}</button>`).join("")}</div>` : ""}</div>
+    <ul class="notti" id="notti">${nottiPrima()}</ul>` : ""}</div>`;
 }
 
 async function mioDicembre() {
@@ -2031,6 +2072,11 @@ document.addEventListener("click", async (e) => {
   const act = a.dataset.act;
   try {
     if (act === "albo-anno") { S.alboAnno = Number(a.dataset.anno); vAlbo(); }
+    if (act === "albo-filtro") {
+      S.alboFiltro = a.dataset.cat;
+      a.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === a)));
+      $("#notti").innerHTML = nottiPrima();
+    }
     if (act === "msg-elimina") {
       if (a.dataset.conferma !== "1") { a.dataset.conferma = "1"; a.textContent = "Conferma: ritira il messaggio"; return; }
       await api("/api/messaggi", { method: "DELETE" }); toast("Messaggio ritirato"); boxMessaggi();

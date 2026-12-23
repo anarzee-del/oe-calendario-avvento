@@ -51,3 +51,9 @@ Una sola tinta forte (blu OE) per le azioni; l'arancio è riservato a ciò che �
 - Logo albero OE su fondo notte. Illustrazioni dei capitoli fornite dall'autore (screenshot gpose), formato 16:9.
 - Neve: animazione leggera solo nella testata, disattivata con `prefers-reduced-motion`.
 - Icone: SVG semplici a tratto, niente emoji.
+
+## Albo: "La notte delle estrazioni" (dal 23/12/2026, scelta di Altea)
+
+Pagina sempre notturna nei due temi (`body.vista-albo` ridefinisce i token). In alto i vincitori dell'ultima notte
+sulle palline appese alla ghirlanda (da telefono pallina a sinistra e testo a destra), sotto le notti precedenti lungo
+un filo di luci con il filtro per categoria. Foto del premio, o disegno della categoria se manca. Le proprie vincite in ambra.
