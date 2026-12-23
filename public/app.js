@@ -1031,22 +1031,57 @@ async function vAiutanti() {
 // Immagine di un premio. (23/12) L'ascoltatore sta sul campo stesso e dopo il caricamento si aggiorna solo quella scheda: prima si
 // ridisegnava tutta la pagina e, se intanto era aperta la finestra per scegliere l'immagine dopo, quella scelta si perdeva in silenzio.
 const premiSenzaImg = (a) => a.donazioni.filter((d) => d.stato === "ricevuta" && !d.img_ver);
+// Le immagini dei premi con trasparenza: WebP dove c'è, altrimenti PNG (il JPEG riempirebbe di nero)
+async function blobPremio(c) {
+  for (let k = 1; k > 0.3; k -= 0.2) {
+    let q = c;
+    if (k < 1) { q = document.createElement("canvas"); q.width = Math.round(c.width * k); q.height = Math.round(c.height * k); q.getContext("2d").drawImage(c, 0, 0, q.width, q.height); }
+    let b = await new Promise((res) => q.toBlob(res, "image/webp", 0.86));
+    if (!b || b.type !== "image/webp") b = await new Promise((res) => q.toBlob(res, "image/png"));
+    if (b && b.size < 590_000) return b;
+  }
+  throw new Error("Immagine troppo pesante");
+}
+// Prepara l'immagine di un premio e, se riconosce lo sfondo (grigio delle icone o tinta unita), lo toglie (23/12, Altea).
+// L'originale va sul server insieme: "Rimetti lo sfondo" lo fa tornare.
+async function preparaImgPremio(img, togli = true) {
+  const w = Math.min(800, img.naturalWidth), h = Math.round(img.naturalHeight * (w / img.naturalWidth));
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
+  const fd = new FormData(), orig = await blobPremio(c);
+  let tipo = "no";
+  if (togli) {
+    try {
+      const { togliSfondo } = await import("/sfondo.js");
+      const r = togliSfondo(g.getImageData(0, 0, w, h).data, w, h);
+      tipo = r.tipo;
+      if (r.dati) { g.putImageData(new ImageData(r.dati, w, h), 0, 0); fd.append("img", await blobPremio(c), "img"); fd.append("orig", orig, "orig"); return { fd, tolto: true, tipo }; }
+    } catch (e) { console.error("Sfondo", e); } // meglio l'immagine con lo sfondo che nessuna immagine
+  }
+  fd.append("img", orig, "img");
+  return { fd, tolto: false, tipo };
+}
+const bottoneSfondo = (d) => !d.img_ver ? "" : d.sfondo_tolto
+  ? `<button type="button" class="btn quieto piccolo" data-act="rimetti-sfondo" data-id="${d.id}">Rimetti lo sfondo</button>`
+  : `<button type="button" class="btn quieto piccolo" data-act="togli-sfondo" data-id="${d.id}">Togli lo sfondo</button>`;
+// dopo un cambio si ridisegna solo la scheda di quel premio (le altre possono avere una scelta in corso)
+function aggiornaImgPremio(d, ver) {
+  d.img_ver = ver;
+  const ora = $(`#dono-img-${d.id}`), b = $(`#sfondo-${d.id}`);
+  if (ora) ora.innerHTML = `<img src="/api/img/premio/${d.id}?v=${ver}" alt="">`;
+  if (b) b.innerHTML = bottoneSfondo(d);
+  $(`#manca-${d.id}`)?.remove();
+}
 async function caricaImgPremio(t) {
   if (!t.files[0]) return;
   const id = t.dataset.id, d = S.adminDoni?.donazioni.find((x) => String(x.id) === id), nome = d?.etichetta || "premio";
   const url = URL.createObjectURL(t.files[0]), box = $(`#dono-img-${id}`);
   if (box) box.innerHTML = `<span class="aiuto">Carico…</span>`;
   try {
-    const img = await caricaImmagine(url);
-    const w = Math.min(800, img.naturalWidth), h = Math.round(img.naturalHeight * (w / img.naturalWidth));
-    const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(img, 0, 0, w, h);
-    const fd = new FormData(); fd.append("img", await toBlob(c, 0.82), "img");
-    await api(`/api/admin/donazione/${id}/immagine`, { method: "PUT", body: fd });
-    if (d) d.img_ver = (d.img_ver || 0) + 1;
-    toast(`Immagine salvata: ${nome}`);
-    const ora = $(`#dono-img-${id}`);
-    if (ora) ora.innerHTML = `<img src="/api/img/premio/${id}?v=${d?.img_ver || Date.now()}" alt="">`;
-    $(`#manca-${id}`)?.remove();
+    const p = await preparaImgPremio(await caricaImmagine(url));
+    const r = await api(`/api/admin/donazione/${id}/immagine`, { method: "PUT", body: p.fd });
+    if (d) { d.sfondo_tolto = p.tolto; aggiornaImgPremio(d, r.img_ver); }
+    toast(`Immagine salvata: ${nome}${p.tolto ? " (sfondo tolto)" : ""}`);
     avvisoImmagini();
   } catch (err) {
     const ora = $(`#dono-img-${id}`);
@@ -1054,12 +1089,34 @@ async function caricaImgPremio(t) {
     toast(`${nome}: immagine NON salvata. ${err.message || "Non riesco a leggere questa immagine"}`);
   } finally { URL.revokeObjectURL(url); }
 }
+// Toglie lo sfondo a un'immagine già caricata; true se l'ha tolto
+async function togliSfondoPremio(d) {
+  const p = await preparaImgPremio(await caricaImmagine(`/api/img/premio/${d.id}?v=${d.img_ver}`));
+  if (!p.tolto) return p.tipo;
+  const r = await api(`/api/admin/donazione/${d.id}/immagine`, { method: "PUT", body: p.fd });
+  d.sfondo_tolto = true; aggiornaImgPremio(d, r.img_ver);
+  return true;
+}
+async function togliSfondoTutti(b) {
+  const da = S.adminDoni.donazioni.filter((d) => d.img_ver && !d.sfondo_tolto);
+  let tolti = 0; const no = [], errori = [];
+  b.disabled = true;
+  for (const [i, d] of da.entries()) {
+    b.textContent = `Tolgo gli sfondi… ${i + 1}/${da.length}`;
+    try { const x = await togliSfondoPremio(d); if (x === true) tolti++; else if (x === "no") no.push(d.etichetta); } catch { errori.push(d.etichetta); }
+  }
+  b.disabled = false; avvisoImmagini();
+  const es = $("#esito-sfondi");
+  if (es) es.innerHTML = `${tolti === 1 ? "Sfondo tolto a 1 immagine" : `Sfondo tolto a ${tolti} immagini`}.${no.length ? ` Lasciate com'erano (sfondo non riconosciuto): ${esc(no.join(", "))}.` : ""}${errori.length ? ` <b>Non riuscite, riprova: ${esc(errori.join(", "))}.</b>` : ""}`;
+}
 function avvisoImmagini() {
   const box = $("#premi-senza-img"); if (!box) return;
   const m = premiSenzaImg(S.adminDoni);
   box.innerHTML = m.length ? `<div class="avviso" style="margin:14px 0 0"><div><b>${m.length === 1 ? "Un premio è senza immagine" : `${m.length} premi sono senza immagine`}</b>
     <p>Nell'albo e nelle storie di Instagram ${m.length === 1 ? "comparirà" : "compariranno"} senza foto: ${m.map((d) => `<b>${esc(d.etichetta)}</b>${d.assegnazioni.length ? ` (${d.assegnazioni.map((x) => `giorno ${x.giorno}`).join(", ")})` : ""}`).join(" · ")}. Si ${m.length === 1 ? "può" : "possono"} aggiungere anche dopo l'estrazione.</p></div></div>`
     : conta0(S.adminDoni) ? `<p class="aiuto" style="margin:12px 0 0">✓ Tutti i premi ricevuti hanno la loro immagine.</p>` : "";
+  const da = S.adminDoni.donazioni.filter((d) => d.img_ver && !d.sfondo_tolto).length;
+  box.innerHTML += `<p style="margin:12px 0 0">${da ? `<button type="button" class="btn sec piccolo" data-act="togli-sfondo-tutti">Togli lo sfondo alle immagini già caricate</button> ` : ""}<span class="aiuto" id="esito-sfondi" role="status"></span></p>`;
 }
 const conta0 = (a) => a.donazioni.some((d) => d.stato === "ricevuta");
 
@@ -1124,6 +1181,8 @@ function cardDono(d, giorni) {
         <div class="dono-img" id="dono-img-${d.id}">${d.img_ver ? `<img src="/api/img/premio/${d.id}?v=${d.img_ver}" alt="">` : `<span class="aiuto">Nessuna immagine</span>`}</div>
         <div style="display:grid;gap:8px;min-width:0">
           <label class="aiuto" for="img-${d.id}">${d.img_ver ? "Sostituisci l'immagine" : "Carica un'immagine"}</label><input type="file" id="img-${d.id}" accept="image/*" data-act-change="img-premio" data-id="${d.id}">
+          <p class="aiuto" style="margin:0">Lo sfondo grigio delle icone e quello bianco si tolgono da soli.</p>
+          <span id="sfondo-${d.id}">${bottoneSfondo(d)}</span>
           ${d.img_ver ? `<button type="button" class="btn quieto piccolo" data-act="togli-img-premio" data-id="${d.id}" style="justify-self:start">Togli l'immagine</button>` : ""}
           <label class="aiuto" for="det-${d.id}">Descrizione</label><textarea id="det-${d.id}" maxlength="600" style="min-height:80px" placeholder="Es. La mount più veloce di Eorzea…">${esc(d.dettagli || "")}</textarea>
           <button type="button" class="btn sec piccolo" data-act="salva-dettagli" data-id="${d.id}" style="justify-self:start">Salva la descrizione</button>
@@ -1165,6 +1224,18 @@ document.addEventListener("click", async (e) => {
     if (act === "filtro-doni") { S.filtroDoni = a.dataset.f; riempiPremi(); }
     if (act === "togli-assegnazione") { await api(`/api/admin/assegnazione/${id}`, { method: "DELETE" }); toast("Tolto dal giorno"); riempiPremi(); }
     if (act === "salva-dettagli") { await putJson(`/api/admin/donazione/${id}`, { dettagli: $(`#det-${id}`).value }); toast("Descrizione salvata"); }
+    if (act === "togli-sfondo-tutti") { await togliSfondoTutti(a); return; }
+    if (act === "togli-sfondo") {
+      a.disabled = true;
+      const d = S.adminDoni.donazioni.find((x) => String(x.id) === id);
+      try { const x = await togliSfondoPremio(d); toast(x === true ? "Sfondo tolto" : x === "gia" ? "Ha già lo sfondo trasparente" : "Sfondo non riconosciuto: l'immagine resta com'è"); } finally { a.disabled = false; }
+      return;
+    }
+    if (act === "rimetti-sfondo") {
+      const d = S.adminDoni.donazioni.find((x) => String(x.id) === id);
+      const r = await api(`/api/admin/donazione/${id}/immagine`, { method: "POST" });
+      d.sfondo_tolto = false; aggiornaImgPremio(d, r.img_ver); toast("Sfondo rimesso"); return;
+    }
     if (act === "togli-img-premio") { await api(`/api/admin/donazione/${id}/immagine`, { method: "DELETE" }); riempiPremi(); }
     if (act === "partecipa") {
       a.disabled = true;
@@ -1276,6 +1347,27 @@ function suonaPallina(b, e) {
   b._oscilla?.cancel();
   b._oscilla = b.animate([0, 15, -12, 9, -6.5, 4, -2.5, 1.2, 0].map((g) => ({ transform: `rotate(${g * verso}deg)`, easing: "ease-in-out" })), { duration: 2600, composite: "add" });
 }
+
+// Un'immagine senza sfondo si vede intera dentro il tondo; una con lo sfondo lo riempie
+document.addEventListener("load", (e) => {
+  const im = e.target;
+  if (im.tagName !== "IMG" || !im.closest(".sfera,.np-img")) return;
+  try {
+    const n = 40, c = document.createElement("canvas"); c.width = c.height = n;
+    const g = c.getContext("2d"), k = n / Math.max(im.naturalWidth, im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+    g.drawImage(im, (n - w) / 2, (n - h) / 2, w, h);
+    const p = g.getImageData(0, 0, n, n).data; let vuoti = 0, raggio = 0;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const a = p[(y * n + x) * 4 + 3];
+      if (a < 128 && (!x || !y || x === n - 1 || y === n - 1)) vuoti++;
+      if (a > 110) raggio = Math.max(raggio, Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2));
+    }
+    if (vuoti < (4 * n - 4) * 0.4 || !raggio) return;
+    im.classList.add("trasp");
+    // nel tondo: grande quanto basta perché l'oggetto ci stia tutto
+    if (im.closest(".sfera")) im.style.width = im.style.height = `${Math.min(112, Math.max(86, 96 / raggio))}%`;
+  } catch { /* resta com'è */ }
+}, true);
 
 function nottiPrima() {
   const a = S.albo, f = S.alboFiltro || "";

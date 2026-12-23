@@ -41,6 +41,7 @@ const REGOLE = [
   ["DELETE", /^\/api\/admin\/donazione\/(\d+)$/, (r) => `Ha eliminato il dono n. ${r[1]}`],
   ["POST", /^\/api\/admin\/donazione\/(\d+)\/assegna$/, (r, b) => `Ha assegnato il dono n. ${r[1]} al ${giorno(b?.giorno)} (${b?.vincitori || "?"} vincitori)`],
   ["PUT", /^\/api\/admin\/donazione\/(\d+)\/immagine$/, (r) => `Ha caricato l'immagine del dono n. ${r[1]}`],
+  ["POST", /^\/api\/admin\/donazione\/(\d+)\/immagine$/, (r) => `Ha rimesso lo sfondo all'immagine del dono n. ${r[1]}`],
   ["DELETE", /^\/api\/admin\/donazione\/(\d+)\/immagine$/, (r) => `Ha tolto l'immagine del dono n. ${r[1]}`],
   ["DELETE", /^\/api\/admin\/assegnazione\/(\d+)$/, () => "Ha tolto un premio da un giorno"],
   ["PUT", /^\/api\/admin\/estrazioni\/vincita\/(\d+)$/, (r, b) => `Ha aggiornato una consegna${[0, 1, 2].includes(b?.consegnato) ? `: ${CONSEGNA[b.consegnato]}` : ""}`],

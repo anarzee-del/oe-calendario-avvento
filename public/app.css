@@ -99,7 +99,9 @@ details.pannello summary{cursor:pointer;display:flex;gap:8px;flex-wrap:wrap;alig
 .dono-media{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;margin-top:10px}
 @media (max-width:520px){.dono-media{grid-template-columns:minmax(0,1fr)}}
 .dono-img{width:120px;height:120px;border-radius:6px;background:var(--ice);display:grid;place-items:center;overflow:hidden;text-align:center}
-.dono-img img{width:100%;height:100%;object-fit:cover}
+.dono-img{background:repeating-conic-gradient(#dfe7ec 0 25%,#fff 0 50%) 0 0/16px 16px}
+.dono-img:not(:has(img)){background:var(--ice)}
+.dono-img img{width:100%;height:100%;object-fit:contain}
 .assegna{display:grid;gap:8px;border-top:1px dashed var(--line);padding-top:10px}
 .ass-lista{list-style:none;padding:0;margin:0;display:grid;gap:6px;font-family:var(--f-label);font-size:14px}
 .ass-lista li{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -417,6 +419,8 @@ body.vista-albo main,body.vista-albo footer{position:relative}
 .sfera{width:200px;height:200px;border-radius:50%;background:var(--palla);display:grid;place-items:center;box-shadow:inset -16px -18px 0 rgba(0,0,0,.16),inset 14px 16px 0 rgba(255,255,255,.14)}
 .sfera > span{width:138px;height:138px;border-radius:50%;background:#FFF7EA;display:grid;place-items:center;overflow:hidden}
 .sfera img,.np-img img{width:100%;height:100%;object-fit:cover;display:block}
+.sfera img.trasp{width:82%;height:82%;object-fit:contain}
+.np-img img.trasp{width:92%;height:92%;object-fit:contain}
 .sfera svg{width:82px;height:82px}
 .pallina-t{display:grid;gap:4px;margin-top:20px;min-width:0}
 .pallina-t b{font-family:var(--f-display);font-weight:800;font-size:32px;line-height:1.08;color:#F8C978;overflow-wrap:anywhere;text-wrap:balance}

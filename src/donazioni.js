@@ -205,12 +205,13 @@ export async function handleDonazioni(req, env, url, user, ed, oggi) {
       "SELECT id, COALESCE(NULLIF(pg,''), global_name, username) AS nome FROM users ORDER BY nome COLLATE NOCASE"
     ).all();
     const estratti = await giorniEstratti(env, ed.year);
+    const senzaSfondo = new Set((await env.DB.prepare("SELECT donazione_id FROM premio_img WHERE orig IS NOT NULL").all()).results.map((x) => x.donazione_id));
     return json({
       aperte, prima, da: ed.donazioni_da || null, fino: ed.donazioni_fino, categorie: CATEGORIE,
       donazioni: results.map((d) => {
         const mie = ass.filter((a) => a.donazione_id === d.id).map((a) => ({ ...a, etichetta: etichettaATesta(d, a.a_testa), estratto: estratti.has(a.giorno) }));
         const usati = mie.reduce((s, a) => s + a.vincitori * a.a_testa, 0);
-        return { ...d, anonimo: !!d.anonimo, etichetta: etichettaPremio(d), pubblico: donatorePubblico(d).frase, assegnazioni: mie, totale: totaleDono(d), usati };
+        return { ...d, sfondo_tolto: senzaSfondo.has(d.id), anonimo: !!d.anonimo, etichetta: etichettaPremio(d), pubblico: donatorePubblico(d).frase, assegnazioni: mie, totale: totaleDono(d), usati };
       }),
       utenti,
     });
@@ -274,16 +275,26 @@ export async function handleDonazioni(req, env, url, user, ed, oggi) {
         ]);
         return json({ ok: true });
       }
+      // "Rimetti lo sfondo": torna l'immagine originale
+      if (m === "POST") {
+        const fatto = await env.DB.prepare("UPDATE premio_img SET data=orig, mime=orig_mime, orig=NULL, orig_mime=NULL WHERE donazione_id=? AND orig IS NOT NULL RETURNING donazione_id").bind(id).first();
+        if (!fatto) return err(400, "Non c'è uno sfondo da rimettere");
+        const v = await env.DB.prepare("UPDATE donazioni SET img_ver=img_ver+1 WHERE id=? RETURNING img_ver").bind(id).first();
+        return json({ ok: true, img_ver: v.img_ver });
+      }
       if (m === "PUT") {
         const form = await req.formData().catch(() => null);
         const f = form?.get("img");
         if (!f || typeof f.arrayBuffer !== "function" || !/^image\/(webp|jpeg|png)$/.test(f.type) || f.size > MAX_IMG) return err(400, "Immagine non valida o troppo pesante");
-        await env.DB.batch([
-          env.DB.prepare("INSERT INTO premio_img(donazione_id,mime,data) VALUES(?,?,?) ON CONFLICT(donazione_id) DO UPDATE SET mime=excluded.mime, data=excluded.data")
-            .bind(id, f.type, await f.arrayBuffer()),
-          env.DB.prepare("UPDATE donazioni SET img_ver=img_ver+1 WHERE id=?").bind(id),
+        // orig: la stessa immagine con lo sfondo, quando il sito l'ha tolto (sfondo.js)
+        const o = form.get("orig"), conOrig = o && typeof o.arrayBuffer === "function";
+        if (conOrig && (!/^image\/(webp|jpeg|png)$/.test(o.type) || o.size > MAX_IMG)) return err(400, "Immagine non valida o troppo pesante");
+        const [, v] = await env.DB.batch([
+          env.DB.prepare("INSERT INTO premio_img(donazione_id,mime,data,orig,orig_mime) VALUES(?,?,?,?,?) ON CONFLICT(donazione_id) DO UPDATE SET mime=excluded.mime, data=excluded.data, orig=excluded.orig, orig_mime=excluded.orig_mime")
+            .bind(id, f.type, await f.arrayBuffer(), conOrig ? await o.arrayBuffer() : null, conOrig ? o.type : null),
+          env.DB.prepare("UPDATE donazioni SET img_ver=img_ver+1 WHERE id=? RETURNING img_ver").bind(id),
         ]);
-        return json({ ok: true });
+        return json({ ok: true, img_ver: v.results[0].img_ver });
       }
     }
 
