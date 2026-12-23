@@ -142,18 +142,22 @@ details.pannello summary{cursor:pointer;display:flex;gap:8px;flex-wrap:wrap;alig
 /* ---------- albero delle lettere ---------- */
 .posta-testa{display:grid;gap:6px;margin-bottom:18px}
 .posta-testa h2{font-size:clamp(40px,7vw,64px)}
-.albero-scena{background:radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--night) 80%,var(--primary)) 0%,var(--night) 70%);border-radius:14px;padding:clamp(8px,3vw,28px);overflow:hidden}
+.albero-scena{background:linear-gradient(#0B1E30,#15405C 78%,#2C6482);border-radius:14px;padding:clamp(8px,3vw,28px);overflow:hidden}
 .albero{position:relative;aspect-ratio:100/120;width:100%;max-width:680px;margin-inline:auto}
 .albero-svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-.albero-svg .stellina{fill:#EAF2F7;opacity:.55}
-.albero-svg .neve{fill:#EAF2F7;opacity:.14}
+.albero-svg,.paesaggio{overflow:visible}
+.paesaggio{position:absolute;inset:0;width:100%;height:100%}
 .albero-svg .tronco{fill:#6B4426}
-.albero-svg .palco{stroke:rgba(0,0,0,.18);stroke-width:.3}
-.albero-svg .p0{fill:#2F7A55}.albero-svg .p1{fill:#286D4B}.albero-svg .p2{fill:#215F41}.albero-svg .p3{fill:#1B5238}
-.albero-svg .puntale{fill:var(--accent);filter:drop-shadow(0 0 1.2px var(--accent))}
-.albero-svg .luce{fill:#FCE9C6;animation:brilla 3s ease-in-out infinite}
-.albero-svg .luce.l1{fill:#F2A93B}.albero-svg .luce.l2{fill:#D3EAF5}
-@keyframes brilla{50%{opacity:.35}}
+.ab-c{stroke:#0E3324;stroke-width:.2;stroke-opacity:.32;stroke-linejoin:round}
+.ab-n{fill:none;stroke:#EAF7DF;stroke-width:.26;stroke-opacity:.13}
+.rami .t0{fill:#3F9467}.rami .t1{fill:#358459}.rami .t2{fill:#2B734C}.rami .t3{fill:#215F3F}.rami .t4{fill:#194D33}
+.ab-f{fill:#F4F9FC;opacity:.92}
+.fili path{fill:none;stroke:#E8B04B;stroke-width:.38;opacity:.85}
+.lampada{fill:#FFF6DC}
+.lampade{animation:brilla 3.4s ease-in-out infinite}.lampade.l1{animation-delay:-1.1s}.lampade.l2{animation-delay:-2.2s}
+.albero-svg .v0{fill:#C9372C}.albero-svg .v1{fill:#E8A02E}.albero-svg .v2{fill:#2F8FCB}
+.albero-svg .alone{animation:brilla 5s ease-in-out infinite}
+@keyframes brilla{50%{opacity:.45}}
 .busta-albero{position:absolute;transform:translate(-50%,-30%) rotate(var(--r));transform-origin:50% -40%;aspect-ratio:4/3;padding:0;border:0;background:none;cursor:pointer;
   filter:drop-shadow(0 1.5px 2px rgba(0,0,0,.45));transition:transform .35s cubic-bezier(.34,1.56,.64,1),filter .25s;
   animation:appendi .7s cubic-bezier(.34,1.4,.64,1) backwards;animation-delay:calc(var(--i) * 45ms + .15s)}
@@ -202,7 +206,7 @@ dialog.foglio-lettera::backdrop{background:rgba(10,24,36,.72)}
 .fl-carta.svela{animation:svela .5s cubic-bezier(.2,.9,.3,1.15);transform-origin:50% 100%}
 @keyframes svela{from{opacity:0;transform:translateY(60px) scaleY(.4) rotateX(40deg)}60%{opacity:1}}
 .posta-invito{grid-column:1/-1;display:grid;gap:10px;justify-items:start}
-@media (prefers-reduced-motion:reduce){.albero-svg .luce,.fl-carta.svela,.busta-albero,.busta-albero .oscilla{animation:none}.busta-albero,.busta-albero .lembo,.busta-albero .ceralacca{transition:none}.neve-scena{display:none}}
+@media (prefers-reduced-motion:reduce){.lampade,.albero-svg .alone,.fl-carta.svela,.busta-albero,.busta-albero .oscilla{animation:none}.busta-albero,.busta-albero .lembo,.busta-albero .ceralacca{transition:none}.neve-scena{display:none}}
 
 /* segno dell'Aiutante del postino */
 .segno{width:1.15em;height:1.15em;vertical-align:-.2em;margin-left:.3em;flex:none;display:inline-block}

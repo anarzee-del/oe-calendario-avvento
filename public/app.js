@@ -1781,11 +1781,13 @@ function larghezzaAlbero(y) {
 function semeCasuale(seed) { let x = seed >>> 0 || 1; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); }
 function hashTesto(t) { let h = 2166136261; for (const c of t) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); }
 
+// Palline di vetro: posizione e colore. Le lettere girano al largo.
+const PALLE_ALBERO = [[35.5, 37, 0], [64, 37.5, 1], [25.5, 59, 2], [74.5, 59, 0], [41, 57, 1], [59, 65, 2], [15.5, 79, 1], [84.5, 79, 2], [30, 80, 0], [69.5, 77, 1], [6.5, 98, 0], [93.5, 98, 1], [20, 99, 2], [80, 98.5, 0], [50, 97, 1]];
 // Dentro la sagoma? Esclude le "tacche" tra i festoni in fondo a ogni palco e lascia un piccolo margine dal bordo.
 function dentroAlbero(x, y) {
   let w = -1;
   for (const [t, b, hw] of PALCHI) if (y >= t && y <= b - 3.6) w = Math.max(w, hw * (y - t) / (b - t));
-  return Math.abs(x - 50) <= w - 0.8;
+  return Math.abs(x - 50) <= w + 3; // un angolo può sporgere appena sulle punte dei rami
 }
 // La busta (larga d, alta d·0,75, appesa: sporge 30% sopra e 70% sotto il punto, ruotata fino a ±9°) sta tutta dentro?
 function bustaDentro(x, y, d) {
@@ -1798,26 +1800,32 @@ function bustaDentro(x, y, d) {
 // (mai più piccole di dMin, la misura minima che si riesce a toccare sullo schermo).
 function postiLettere(n, dMin = 4) {
   if (!n) return { posti: [], dim: 0 };
+  let libere = true; // finché c'è posto, non coprire le palline
   const prova = (d) => {
     const cand = [];
     let riga = 0;
-    for (let y = 16; y <= 98; y += d * 0.95, riga++) {
-      const passo = d * 1.22, off = riga % 2 ? passo / 2 : 0;
-      for (let x = 50 - 48 + off; x <= 98; x += passo) if (bustaDentro(x, y, d)) cand.push({ x, y });
+    for (let y = 21; y <= 98; y += d * 0.98, riga++) {
+      const passo = d * 1.16, off = riga % 2 ? passo / 2 : 0;
+      for (let x = 50 - 48 + off; x <= 98; x += passo) if (bustaDentro(x, y, d) && (!libere || !PALLE_ALBERO.some(([a, b]) => Math.abs(x - a) < d * 0.5 + 2.2 && Math.abs(y + d * 0.15 - b) < d * 0.4 + 2.6))) cand.push({ x, y });
     }
     return cand;
   };
-  let d = Math.min(14, 60 / Math.sqrt(n)), cand = prova(d);
+  let d = Math.min(12, 60 / Math.sqrt(n)), cand = prova(d);
   // un po' più posti del necessario, così le buste si spargono in modo naturale invece di formare una griglia piena
-  while (cand.length < Math.ceil(n * 1.35) && d > dMin) { d = Math.max(dMin, d - 0.25); cand = prova(d); }
-  if (cand.length < n) { d = Math.max(dMin, d); cand = prova(d); }
+  while (cand.length < Math.ceil(n * 1.18) && d > dMin) { d = Math.max(dMin, d - 0.25); cand = prova(d); }
+  if (cand.length < n) { libere = false; d = Math.max(dMin, d); cand = prova(d); }
   // se proprio non bastano, le ultime si appendono sui posti già usati, un po' spostate
   const rnd = semeCasuale(n * 7919);
   const scelti = [];
   if (cand.length >= n) {
-    // sceglie n posti distribuiti su tutto l'albero (dall'alto in basso, non tutti in cima)
-    const r0 = semeCasuale(n * 104729), mesc = cand.map((c) => [r0(), c]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-    scelti.push(...mesc.slice(0, n));
+    // sceglie n posti ben distanziati: ogni volta il più lontano da quelli già presi (contano di più le distanze in largo)
+    const lontano = (p, q) => ((p.x - q.x) / 1.15) ** 2 + (p.y - q.y) ** 2;
+    const liberi = cand.map((p) => ({ p, d: Infinity }));
+    let k = Math.floor(liberi.length / 2);
+    for (let i = 0; i < n; i++) {
+      const [{ p }] = liberi.splice(k, 1); scelti.push(p); k = 0;
+      liberi.forEach((c, j) => { c.d = Math.min(c.d, lontano(c.p, p)); if (c.d > liberi[k].d) k = j; });
+    }
   } else {
     for (let i = 0; i < n; i++) scelti.push(cand[i % Math.max(1, cand.length)] || { x: 50, y: 60 });
   }
@@ -1843,35 +1851,83 @@ function neveScena(n = 26) {
   return `<div class="neve-scena" aria-hidden="true">${h}</div>`;
 }
 
+// L'albero (ridisegnato il 23/12, Altea): rami a ciuffi sovrapposti, ghirlande di luci, palline di vetro, stella e regali.
 function svgAlbero() {
-  const rnd = semeCasuale(25);
-  const palchi = PALCHI.map(([t, b, hw], i) => {
-    // bordo inferiore a festoni
-    const k = 4 + i * 2, passo = (2 * hw) / k;
-    let d = `M50 ${t} L${50 + hw} ${b}`;
-    for (let j = 0; j < k; j++) { const x1 = 50 + hw - passo * j, x2 = x1 - passo; d += ` Q${(x1 + x2) / 2} ${b - 3.2} ${x2} ${b}`; }
-    return `<path d="${d} Z" class="palco p${i}"/>`;
-  }).join("");
-  // ghirlande di lucine
-  let luci = "";
-  for (const [t, b, hw] of PALCHI) {
-    const y0 = t + (b - t) * 0.45, y1 = b - 4;
-    for (let j = 0; j <= 8; j++) {
-      const f = j / 8, y = y0 + (y1 - y0) * f + Math.sin(f * Math.PI) * 2.5;
-      const w = larghezzaAlbero(y) - 1.5;
-      const x = 50 - w + 2 * w * f;
-      luci += `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${(0.55 + rnd() * 0.35).toFixed(2)}" class="luce l${j % 3}" style="animation-delay:${(rnd() * 3).toFixed(2)}s"/>`;
+  const rnd = semeCasuale(25), f1 = (x) => x.toFixed(1), f2 = (x) => x.toFixed(2);
+  // ciuffi d'abete, dal basso verso l'alto: ogni palco copre l'attacco di quello sotto
+  let rami = "";
+  for (let i = PALCHI.length - 1; i >= 0; i--) {
+    const [t, b, hw] = PALCHI[i], passoY = 3.7, righe = Math.round((b - t - 5) / passoY);
+    let neve = "";
+    for (let k = 0; k <= righe; k++) {
+      const y = b - 8 - k * passoY, w = Math.max(0, hw * (y + 5 - t) / (b - t) - 1.5), n = Math.max(1, Math.round((w * 2) / 5.6));
+      for (let j = 0; j <= n; j++) {
+        // dai lati verso il centro, così le punte esterne restano dietro
+        const l = j % 2 ? n - (j >> 1) : j >> 1, q = n ? (l / n) * 2 - 1 : 0;
+        const x = 50 + q * w + (rnd() - 0.5) * 0.9, sc = 0.82 + (i * 0.07) + rnd() * 0.12;
+        // più chiaro verso le punte, più scuro sotto il palco di sopra
+        const tono = Math.min(4, Math.max(0, Math.round(k * 0.62 + (rnd() - 0.5) * 1.3 + (i > 0 && k > righe * 0.55 ? 1 : 0))));
+        rami += `<use href="#ab-ciuffo" class="t${tono}" transform="translate(${f1(x)} ${f1(y + Math.abs(q) * 1.6 + rnd() * 0.6)}) rotate(${f1(-q * 34 + (rnd() - 0.5) * 7)}) scale(${f2(sc)})"/>`;
+        if (k === 0 && (Math.abs(q) > 0.9 || (Math.abs(q) > 0.66 && rnd() < 0.5))) neve += `<use href="#ab-neve" transform="translate(${f1(x)} ${f1(y + Math.abs(q) * 1.6)}) rotate(${f1(-q * 34)}) scale(${f2(sc)})"/>`;
+      }
+      if (k === 1) rami += neve; // neve posata sulle punte, sotto i rami più alti
     }
   }
-  let stelle = "";
-  for (let i = 0; i < 40; i++) stelle += `<circle cx="${(rnd() * 100).toFixed(1)}" cy="${(rnd() * 70).toFixed(1)}" r="${(0.15 + rnd() * 0.3).toFixed(2)}" class="stellina"/>`;
+  // ghirlande: un filo dorato che scende da un lato all'altro, con le lampadine a distanza regolare
+  let fili = ""; const lampade = ["", "", ""];
+  [[27, 30.5, 3.4], [44, 48.5, 4.6], [62, 67, 5.6], [82, 87, 6.4]].forEach(([ya, yb, sag], i) => {
+    if (i % 2) [ya, yb] = [yb, ya];
+    const xa = 50 - larghezzaAlbero(ya) - 0.4, xb = 50 + larghezzaAlbero(yb) + 0.4, cx = 50, cy = (ya + yb) / 2 + sag * 2;
+    fili += `<path d="M${f1(xa)} ${f1(ya)}Q${cx} ${f1(cy)} ${f1(xb)} ${f1(yb)}"/>`;
+    const n = Math.round((xb - xa) / 5.2);
+    for (let j = 0; j <= n; j++) {
+      const u = j / n, v = 1 - u, x = v * v * xa + 2 * v * u * cx + u * u * xb, y = v * v * ya + 2 * v * u * cy + u * u * yb;
+      const c = j % 3;
+      lampade[c] += `<circle cx="${f1(x)}" cy="${f1(y + 0.7)}" r="2.6" fill="url(#ab-g${c})"/><circle cx="${f1(x)}" cy="${f1(y + 0.7)}" r=".78" class="lampada"/>`;
+    }
+  });
+  // palline appese alle punte dei palchi (dove le lettere non arrivano) e qualcuna tra i rami
+  const palle = PALLE_ALBERO
+    .map(([x, y, c]) => `<use href="#ab-palla" x="${x}" y="${y}" class="v${c}"/>`).join("");
   return `<svg class="albero-svg" viewBox="0 0 100 120" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-    ${stelle}
-    <ellipse cx="50" cy="111" rx="40" ry="5" class="neve"/>
-    <rect x="45.5" y="97" width="9" height="12" rx="1" class="tronco"/>
-    ${palchi}${luci}
-    <path d="M50 2.2l1.9 4.2 4.6.5-3.4 3.1 1 4.5L50 12.2l-4.1 2.3 1-4.5-3.4-3.1 4.6-.5Z" class="puntale"/>
+    <defs>
+      <radialGradient id="ab-g0"><stop offset="0" stop-color="#FFE7A8" stop-opacity=".95"/><stop offset="1" stop-color="#FFC24A" stop-opacity="0"/></radialGradient>
+      <radialGradient id="ab-g1"><stop offset="0" stop-color="#FFD0B0" stop-opacity=".95"/><stop offset="1" stop-color="#F2704A" stop-opacity="0"/></radialGradient>
+      <radialGradient id="ab-g2"><stop offset="0" stop-color="#DDF3FF" stop-opacity=".95"/><stop offset="1" stop-color="#6CC3EE" stop-opacity="0"/></radialGradient>
+      <radialGradient id="ab-alone"><stop offset="0" stop-color="#FFD77A" stop-opacity=".7"/><stop offset=".45" stop-color="#F2B45E" stop-opacity=".2"/><stop offset="1" stop-color="#F2B45E" stop-opacity="0"/></radialGradient>
+      <symbol id="ab-ciuffo" overflow="visible"><path class="ab-c" d="M0-3C3-1 5.2 2.4 5.7 6.8L3.9 5.5 4.1 9 2 7.2 0 11.2-2 7.2-4.1 9-3.9 5.5-5.7 6.8C-5.2 2.4-3-1 0-3Z"/><path class="ab-n" d="M0-1V8.6M.4 1 3.2 6.8M-.4 1-3.2 6.8"/></symbol>
+      <symbol id="ab-neve" overflow="visible"><path class="ab-f" d="M-4.6 4.1C-3.6.8-1.6-1 0-1.6 1.6-1 3.6.8 4.6 4.1 3.6 3.3 3 4.6 2.2 3.6 1.4 2.7.9 4.8 0 3.9-.9 4.8-1.4 2.7-2.2 3.6-3 4.6-3.6 3.3-4.6 4.1Z"/></symbol>
+      <symbol id="ab-palla" overflow="visible"><path d="M0-4.2V-2.4" stroke="#E9D7B0" stroke-width=".3"/><rect x="-.75" y="-2.9" width="1.5" height="1" rx=".25" fill="#E8B04B"/><circle r="2.3"/><path d="M1.5-1.75A2.3 2.3 0 0 1-1.6 1.65 2.7 2.7 0 0 0 1.5-1.75Z" fill="#000" opacity=".22"/><ellipse cx="-.8" cy="-.9" rx=".62" ry=".42" transform="rotate(-40 -.8 -.9)" fill="#fff" opacity=".75"/></symbol>
+    </defs>
+    <ellipse cx="50" cy="112.5" rx="35" ry="3.4" fill="#0A1824" opacity=".28"/>
+    <path d="M45.8 96h8.4l1.3 15.6q-5.5 2-11 0Z" class="tronco"/><path d="M48 97.5 47.4 111M51.6 97.5l.7 13.6" stroke="#4E2F18" stroke-width=".5"/>
+    <g class="rami">${rami}</g>
+    <g class="fili">${fili}</g>
+    ${lampade.map((l, i) => `<g class="lampade l${i}">${l}</g>`).join("")}
+    ${palle}
+    <g class="regali">
+      <g transform="translate(20 105.5)"><rect width="13" height="9" rx=".6" fill="#B3261E"/><rect x="5.4" width="2.2" height="9" fill="#F6D98A"/><rect x="-.6" y="-2" width="14.2" height="2.8" rx=".5" fill="#CF4A3F"/><rect x="5.4" y="-2" width="2.2" height="2.8" fill="#F6D98A"/><path d="M6.5-2C4.7-5.6 1.2-4.9 2.2-3 2.8-2 5-1.9 6.5-2ZM6.5-2C8.3-5.6 11.8-4.9 10.8-3 10.2-2 8-1.9 6.5-2Z" fill="none" stroke="#F6D98A" stroke-width=".9"/></g>
+      <g transform="translate(34.4 108)"><rect width="8.4" height="7" rx=".5" fill="#6CC3EE"/><rect x="3.4" width="1.6" height="7" fill="#FFF7EA"/><rect y="2.7" width="8.4" height="1.6" fill="#FFF7EA"/></g>
+      <g transform="translate(58.5 107)"><rect width="9.6" height="8" rx=".5" fill="#E8962A"/><rect x="3.9" width="1.8" height="8" fill="#B3261E"/><rect x="-.5" y="-1.8" width="10.6" height="2.4" rx=".5" fill="#F2B45E"/><rect x="3.9" y="-1.8" width="1.8" height="2.4" fill="#B3261E"/><path d="M4.8-1.8C3.4-4.6.8-4 1.6-2.6 2-1.9 3.6-1.7 4.8-1.8ZM4.8-1.8C6.2-4.6 8.8-4 8-2.6 7.6-1.9 6-1.7 4.8-1.8Z" fill="none" stroke="#B3261E" stroke-width=".8"/></g>
+      <g transform="translate(70.5 101.5)"><path d="M3.4 2.6C-.6 5.6-1.4 13.6 1 14.2h11.6C15 13.6 14.2 5.6 10.2 2.6Z" fill="#A9774A"/><path d="M10.2 2.6c4 3 4.8 11 2.4 11.6H9.4C12 11 12 6 10.2 2.6Z" fill="#000" opacity=".14"/><path d="M3.6-.4 7.6-1.8l.9 3.6-4 1ZM7.4-.9l4 .9-.9 3.2-3.8-.7Z" fill="#FFF7EA" stroke="#D9C7A6" stroke-width=".3"/><path d="M2.8 1.8q4 1.7 8 0l.4 1.5q-4.4 1.9-8.8 0Z" fill="#7C5230"/><circle cx="6.8" cy="8.4" r="2.1" fill="#D79A55"/><circle cx="6.1" cy="7.9" r=".35" fill="#5B3317"/><circle cx="7.5" cy="8.2" r=".35" fill="#5B3317"/><circle cx="6.7" cy="9.3" r=".35" fill="#5B3317"/></g>
+    </g>
+    <circle cx="50" cy="8.4" r="13" fill="url(#ab-alone)" class="alone"/>
+    <path d="M50 .8l2.35 5.1 5.55.65-4.1 3.85 1.1 5.5L50 13.2l-4.9 2.7 1.1-5.5-4.1-3.85 5.55-.65Z" fill="#F6C65A" stroke="#D8922B" stroke-width=".35" stroke-linejoin="round"/>
+    <path d="M50 .8 47.65 5.9 50 8.6ZM57.9 6.55 52.35 5.9 50 8.6ZM54.9 15.9 53.8 10.4 50 8.6ZM45.1 15.9 50 13.2V8.6ZM42.1 6.55l4.1 3.85L50 8.6Z" fill="#FFE9A9" opacity=".85"/>
   </svg>`;
+}
+// Paesaggio dietro all'albero: cielo, abeti lontani e colline innevate, larghi quanto la scena
+function svgPaesaggio() {
+  const rnd = semeCasuale(41);
+  let stelle = "", bosco = "";
+  for (let i = 0; i < 70; i++) stelle += `<circle cx="${(rnd() * 200).toFixed(1)}" cy="${(rnd() * 82).toFixed(1)}" r="${(0.16 + rnd() * rnd() * 0.5).toFixed(2)}" opacity="${(0.3 + rnd() * 0.6).toFixed(2)}"/>`;
+  for (let i = 0; i < 26; i++) {
+    const x = i * 8 + (rnd() - 0.5) * 5, h = 13 + rnd() * 13, y = 104 + Math.sin(x / 22) * 2.4, w = h * 0.27;
+    bosco += `<path d="M${x.toFixed(1)} ${(y - h).toFixed(1)}l${(w * 0.62).toFixed(1)} ${(h * 0.42).toFixed(1)}h${(-w * 0.2).toFixed(1)}l${(w * 0.58).toFixed(1)} ${(h * 0.58).toFixed(1)}h${(-w * 2).toFixed(1)}l${(w * 0.58).toFixed(1)} ${(-h * 0.58).toFixed(1)}h${(-w * 0.2).toFixed(1)}Z"/>`;
+  }
+  return `<svg class="paesaggio" viewBox="0 0 200 130" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="#EAF2F7">${stelle}</g>
+    <g fill="#1C4258">${bosco}</g>
+    <path d="M0 105Q28 95 62 103T128 101 200 104V130H0Z" fill="#7FA3B8"/><path d="M0 113Q40 103 92 110T200 109V130H0Z" fill="#BFD5E1"/><path d="M0 120Q60 111 110 116T200 117V130H0Z" fill="#EAF2F7"/></svg>`;
 }
 const SVG_BUSTA = `<svg viewBox="0 0 40 30" aria-hidden="true"><path class="cordino" d="M20 -14V3"/><rect class="carta" x="1" y="3" width="38" height="26" rx="1.5"/><path class="lembo" d="M1.5 4L20 18 38.5 4"/><circle class="ceralacca" cx="20" cy="17" r="3.4"/></svg>`;
 
@@ -1909,7 +1965,7 @@ async function vPosta() {
     <h2>La posta di Tullio</h2>
     <p class="intro">${posta.length ? `Tullio, portavoce di Our Elysion, ha appeso all'albero ${posta.length === 1 ? "la lettera che gli avete affidato" : `le ${posta.length} lettere che gli avete affidato`}. Tocca una busta per leggerla.` : "Quest'anno la sacca di Tullio è rimasta vuota."}</p>
     ${posta.length ? `<p class="aiuto" id="conta-lette"></p>` : ""}</div>
-  <div class="albero-scena">${neveScena()}<div class="albero">${svgAlbero()}${buste}</div></div>
+  <div class="albero-scena">${svgPaesaggio()}${neveScena()}<div class="albero">${svgAlbero()}${buste}</div></div>
   ${posta.length ? `<details class="pannello tutte-lettere"><summary><b>Leggile tutte in fila</b></summary>
     <ul class="posta-lista">${posta.map((x) => `<li><p>${esc(x.testo)}</p><span class="aiuto">${esc(x.nome)}${x.aiutante ? SEGNO() : ""}</span></li>`).join("")}</ul></details>` : ""}
   <dialog class="foglio-lettera" id="foglio-lettera" aria-labelledby="fl-chi">
