@@ -406,10 +406,12 @@ body.vista-albo main,body.vista-albo footer{position:relative}
 .ghirlanda path{fill:none;stroke:#3F7A5A;stroke-width:7}
 .pallina{flex:0 1 230px;min-width:0;display:flex;flex-direction:column;align-items:center;--palla:#1576AE;--filo:46px}
 .pallina.p1{--palla:#B3261E;--filo:84px}.pallina.p2{--palla:#C77A14;--filo:52px}.pallina.p3{--palla:#2F7355;--filo:78px}
-.palla{display:flex;flex-direction:column;align-items:center;transform-origin:50% 0;animation:dondola 3.6s ease-in-out infinite alternate}
+.palla{appearance:none;background:none;border:0;padding:0;margin:0;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;display:flex;flex-direction:column;align-items:center;transform-origin:50% 0;animation:dondola 3.6s ease-in-out infinite alternate}
 .pallina:nth-child(odd) .palla{animation-duration:4.3s}
 @keyframes dondola{from{transform:rotate(-2deg)}to{transform:rotate(2deg)}}
 @media (prefers-reduced-motion:reduce){.palla{animation:none}}
+.palla:focus-visible{outline:none}
+.palla:focus-visible .sfera{outline:3px solid #F2B45E;outline-offset:4px}
 .filo{width:2px;height:var(--filo);background:#A9C3D4}
 .cappuccio{width:26px;height:16px;background:#E8B04B;border-radius:4px 4px 0 0}
 .sfera{width:200px;height:200px;border-radius:50%;background:var(--palla);display:grid;place-items:center;box-shadow:inset -16px -18px 0 rgba(0,0,0,.16),inset 14px 16px 0 rgba(255,255,255,.14)}

@@ -1244,6 +1244,39 @@ const nomiVincitori = (p) => {
 };
 const titoloPremio = (p) => `${esc(p.etichetta)}${p.posti > 1 ? ` (x${p.posti})` : ""}`;
 
+// Le palline suonano (23/12, idea di Altea): do, re, mi… da sinistra a destra, e oscillano smorzandosi.
+const NOTE_PALLINE = [["do", 523.25], ["re", 587.33], ["mi", 659.25], ["fa", 698.46], ["sol", 783.99], ["la", 880], ["si", 987.77]];
+let audioPalline = null;
+function rintocco(hz) {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  audioPalline ||= new Ctx();
+  const c = audioPalline;
+  if (c.state !== "running") c.resume().catch(() => {});
+  const t = c.currentTime + 0.01, uscita = c.createGain();
+  uscita.gain.value = 0.22; uscita.connect(c.destination);
+  // timbro da campanella: la nota e i suoi armonici, i più acuti si spengono prima
+  let ultimo;
+  for (const [mult, forza, durata] of [[1, 1, 1.8], [2, 0.45, 1.1], [3.01, 0.22, 0.6], [5.4, 0.1, 0.25]]) {
+    const o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = hz * mult;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(forza, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + durata);
+    o.connect(g).connect(uscita); o.start(t); o.stop(t + durata + 0.05);
+    ultimo ||= o;
+  }
+  ultimo.onended = () => uscita.disconnect();
+}
+function suonaPallina(b, e) {
+  rintocco(NOTE_PALLINE[Number(b.dataset.nota) % NOTE_PALLINE.length][1]);
+  if (!b.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  // parte dal lato opposto a dove la si tocca; si somma al dondolio leggero, così non fa scatti
+  const q = b.getBoundingClientRect(), verso = e.clientX && e.clientX < q.left + q.width / 2 ? -1 : 1;
+  b._oscilla?.cancel();
+  b._oscilla = b.animate([0, 15, -12, 9, -6.5, 4, -2.5, 1.2, 0].map((g) => ({ transform: `rotate(${g * verso}deg)`, easing: "ease-in-out" })), { duration: 2600, composite: "add" });
+}
+
 function nottiPrima() {
   const a = S.albo, f = S.alboFiltro || "";
   const notti = a.giorni.slice(0, -1).reverse()
@@ -1278,7 +1311,7 @@ async function vAlbo() {
     <h1>${stanotte ? "Stanotte hanno vinto" : "L'ultima notte hanno vinto"}</h1>
     <p class="notte-sotto">${stanotte ? "Estrazione di mezzanotte, busta" : "Busta"} ${ult.data ? ([8, 11].includes(ult.n) ? "dell'" : "del ") + dataLunga(ult.data) : `del giorno ${ult.n}`}</p>
     <div class="palline"><svg class="ghirlanda" viewBox="0 0 1160 46" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 4Q580 46 1160 4"/></svg>
-      ${ult.premi.map((p, i) => `<div class="pallina p${i % 4}${mioPremio(p) ? " mio" : ""}"><div class="palla" aria-hidden="true"><i class="filo"></i><i class="cappuccio"></i><span class="sfera"><span>${fotoPremio(p)}</span></span></div>
+      ${ult.premi.map((p, i) => `<div class="pallina p${i % 4}${mioPremio(p) ? " mio" : ""}"><button type="button" class="palla" data-act="pallina" data-nota="${i}" aria-label="Fai suonare la pallina: ${NOTE_PALLINE[i % NOTE_PALLINE.length][0]}"><i class="filo"></i><i class="cappuccio"></i><span class="sfera"><span>${fotoPremio(p)}</span></span></button>
         <div class="pallina-t"><b>${nomiVincitori(p)}</b><span>${titoloPremio(p)}</span>${p.dettagli ? `<span>${esc(p.dettagli)}</span>` : ""}<small>${esc(p.offerto)}</small></div></div>`).join("") || `<p class="notte-vuota">Nessun premio.</p>`}</div>
     ${anni}
     ${prima.length ? `<div class="notte-testa"><h2>Le notti precedenti</h2>${cat.length > 1 ? `<div class="notte-filtri" role="group" aria-label="Filtra per tipo di premio">${["", ...cat].map((c) => `<button type="button" aria-pressed="${c === S.alboFiltro}" data-act="albo-filtro" data-cat="${esc(c)}">${esc(c || "Tutti")}</button>`).join("")}</div>` : ""}</div>
@@ -2073,6 +2106,7 @@ document.addEventListener("click", async (e) => {
   const act = a.dataset.act;
   try {
     if (act === "albo-anno") { S.alboAnno = Number(a.dataset.anno); vAlbo(); }
+    if (act === "pallina") { suonaPallina(a, e); return; }
     if (act === "albo-filtro") {
       S.alboFiltro = a.dataset.cat;
       a.parentElement.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === a)));
