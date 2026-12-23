@@ -1858,7 +1858,6 @@ function svgAlbero() {
   let rami = "";
   for (let i = PALCHI.length - 1; i >= 0; i--) {
     const [t, b, hw] = PALCHI[i], passoY = 3.7, righe = Math.round((b - t - 5) / passoY);
-    let neve = "";
     for (let k = 0; k <= righe; k++) {
       const y = b - 8 - k * passoY, w = Math.max(0, hw * (y + 5 - t) / (b - t) - 1.5), n = Math.max(1, Math.round((w * 2) / 5.6));
       for (let j = 0; j <= n; j++) {
@@ -1867,10 +1866,10 @@ function svgAlbero() {
         const x = 50 + q * w + (rnd() - 0.5) * 0.9, sc = 0.82 + (i * 0.07) + rnd() * 0.12;
         // più chiaro verso le punte, più scuro sotto il palco di sopra
         const tono = Math.min(4, Math.max(0, Math.round(k * 0.62 + (rnd() - 0.5) * 1.3 + (i > 0 && k > righe * 0.55 ? 1 : 0))));
-        rami += `<use href="#ab-ciuffo" class="t${tono}" transform="translate(${f1(x)} ${f1(y + Math.abs(q) * 1.6 + rnd() * 0.6)}) rotate(${f1(-q * 34 + (rnd() - 0.5) * 7)}) scale(${f2(sc)})"/>`;
-        if (k === 0 && (Math.abs(q) > 0.9 || (Math.abs(q) > 0.66 && rnd() < 0.5))) neve += `<use href="#ab-neve" transform="translate(${f1(x)} ${f1(y + Math.abs(q) * 1.6)}) rotate(${f1(-q * 34)}) scale(${f2(sc)})"/>`;
+        const dove = `transform="translate(${f1(x)} ${f1(y + Math.abs(q) * 1.6 + rnd() * 0.6)}) rotate(${f1(-q * 34 + (rnd() - 0.5) * 7)}) scale(${f2(sc)})"`;
+        rami += `<use href="#ab-ciuffo" class="t${tono}" ${dove}/>`;
+        if (k === 0) rami += `<use href="#ab-neve" ${dove}/>`; // un velo di neve sulle punte in fondo a ogni palco
       }
-      if (k === 1) rami += neve; // neve posata sulle punte, sotto i rami più alti
     }
   }
   // ghirlande: un filo dorato che scende da un lato all'altro, con le lampadine a distanza regolare
@@ -1896,7 +1895,7 @@ function svgAlbero() {
       <radialGradient id="ab-g2"><stop offset="0" stop-color="#DDF3FF" stop-opacity=".95"/><stop offset="1" stop-color="#6CC3EE" stop-opacity="0"/></radialGradient>
       <radialGradient id="ab-alone"><stop offset="0" stop-color="#FFD77A" stop-opacity=".7"/><stop offset=".45" stop-color="#F2B45E" stop-opacity=".2"/><stop offset="1" stop-color="#F2B45E" stop-opacity="0"/></radialGradient>
       <symbol id="ab-ciuffo" overflow="visible"><path class="ab-c" d="M0-3C3-1 5.2 2.4 5.7 6.8L3.9 5.5 4.1 9 2 7.2 0 11.2-2 7.2-4.1 9-3.9 5.5-5.7 6.8C-5.2 2.4-3-1 0-3Z"/><path class="ab-n" d="M0-1V8.6M.4 1 3.2 6.8M-.4 1-3.2 6.8"/></symbol>
-      <symbol id="ab-neve" overflow="visible"><path class="ab-f" d="M-4.6 4.1C-3.6.8-1.6-1 0-1.6 1.6-1 3.6.8 4.6 4.1 3.6 3.3 3 4.6 2.2 3.6 1.4 2.7.9 4.8 0 3.9-.9 4.8-1.4 2.7-2.2 3.6-3 4.6-3.6 3.3-4.6 4.1Z"/></symbol>
+      <symbol id="ab-neve" overflow="visible"><path class="ab-f" d="M5.7 6.8 3.9 5.5 3.7 4.6Q4.9 4.6 5.45 5.4ZM4.1 9 2 7.2 2 6.1Q3.3 6 3.97 7.1ZM0 11.2-2 7.2Q-1.2 7.7-.7 7.1 0 8 .7 7.1 1.2 7.7 2 7.2ZM-4.1 9-2 7.2-2 6.1Q-3.3 6-3.97 7.1ZM-5.7 6.8-3.9 5.5-3.7 4.6Q-4.9 4.6-5.45 5.4Z"/></symbol>
       <symbol id="ab-palla" overflow="visible"><path d="M0-4.2V-2.4" stroke="#E9D7B0" stroke-width=".3"/><rect x="-.75" y="-2.9" width="1.5" height="1" rx=".25" fill="#E8B04B"/><circle r="2.3"/><path d="M1.5-1.75A2.3 2.3 0 0 1-1.6 1.65 2.7 2.7 0 0 0 1.5-1.75Z" fill="#000" opacity=".22"/><ellipse cx="-.8" cy="-.9" rx=".62" ry=".42" transform="rotate(-40 -.8 -.9)" fill="#fff" opacity=".75"/></symbol>
     </defs>
     <ellipse cx="50" cy="112.5" rx="35" ry="3.4" fill="#0A1824" opacity=".28"/>
