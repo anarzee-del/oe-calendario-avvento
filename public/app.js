@@ -1382,7 +1382,7 @@ function suonaPallina(b, e) {
 // Un'immagine senza sfondo si vede intera dentro il tondo; una con lo sfondo lo riempie
 document.addEventListener("load", (e) => {
   const im = e.target;
-  if (im.tagName !== "IMG" || !im.closest(".sfera,.np-img")) return;
+  if (im.tagName !== "IMG" || !im.closest(".sfera,.np-img,.premio-card")) return;
   try {
     const n = 40, c = document.createElement("canvas"); c.width = c.height = n;
     const g = c.getContext("2d"), k = n / Math.max(im.naturalWidth, im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
@@ -1426,6 +1426,8 @@ async function vAlbo() {
   }
   const ult = a.giorni[a.giorni.length - 1];
   const stanotte = corrente && ult.data && addGiorni(ult.data, 1) === S.dati.oggi;
+  // una pallina per ogni vincitore, anche quando il premio è lo stesso (24/12, Altea): così si suonano sempre
+  const palline = ult.premi.flatMap((p) => p.vincitori.length > 1 ? p.vincitori.map((v) => ({ ...p, posti: 1, vincitori: [v] })) : [p]);
   const prima = a.giorni.slice(0, -1);
   const cat = [...new Set(prima.flatMap((g) => g.premi.map((p) => p.categoria)))].sort((x, y) => x.localeCompare(y, "it"));
   if (!cat.includes(S.alboFiltro)) S.alboFiltro = "";
@@ -1434,7 +1436,7 @@ async function vAlbo() {
     <h1>${stanotte ? "Stanotte hanno vinto" : "L'ultima notte hanno vinto"}</h1>
     <p class="notte-sotto">${stanotte ? "Estrazione di mezzanotte, busta" : "Busta"} ${ult.data ? ([8, 11].includes(ult.n) ? "dell'" : "del ") + dataLunga(ult.data) : `del giorno ${ult.n}`}</p>
     <div class="palline"><svg class="ghirlanda" viewBox="0 0 1160 46" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 4Q580 46 1160 4"/></svg>
-      ${ult.premi.map((p, i) => `<div class="pallina p${i % 4}${mioPremio(p) ? " mio" : ""}"><button type="button" class="palla" data-act="pallina" data-nota="${i}" aria-label="Fai suonare la pallina: ${NOTE_PALLINE[i % NOTE_PALLINE.length][0]}"><i class="filo"></i><i class="cappuccio"></i><span class="sfera"><span>${fotoPremio(p)}</span></span></button>
+      ${palline.map((p, i) => `<div class="pallina p${i % 4}${mioPremio(p) ? " mio" : ""}"><button type="button" class="palla" data-act="pallina" data-nota="${i}" aria-label="Fai suonare la pallina: ${NOTE_PALLINE[i % NOTE_PALLINE.length][0]}"><i class="filo"></i><i class="cappuccio"></i><span class="sfera"><span>${fotoPremio(p)}</span></span></button>
         <div class="pallina-t"><b>${nomiVincitori(p)}</b><span>${titoloPremio(p)}</span>${p.dettagli ? `<span>${esc(p.dettagli)}</span>` : ""}<small>${esc(p.offerto)}</small></div></div>`).join("") || `<p class="notte-vuota">Nessun premio.</p>`}</div>
     ${anni}
     ${prima.length ? `<div class="notte-testa"><h2>Le notti precedenti</h2>${cat.length > 1 ? `<div class="notte-filtri" role="group" aria-label="Filtra per tipo di premio">${["", ...cat].map((c) => `<button type="button" aria-pressed="${c === S.alboFiltro}" data-act="albo-filtro" data-cat="${esc(c)}">${esc(c || "Tutti")}</button>`).join("")}</div>` : ""}</div>
