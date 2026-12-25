@@ -32,6 +32,7 @@
 @media (max-width:640px){.editor-img{grid-template-columns:minmax(0,1fr)}}
 .editor-img .anteprima-full{aspect-ratio:16/9;border-radius:8px;background:var(--ice);overflow:hidden;display:grid;place-items:center;color:var(--muted);font-family:var(--f-label);font-size:14px}
 .editor-img .anteprima-full img{width:100%;height:100%;object-fit:cover;display:block}
+.editor-img .anteprima-full.intera img{object-fit:contain}
 .fb-demo{position:relative;width:100%;max-width:200px;aspect-ratio:4/3;background:var(--paper);border:1px solid var(--line);border-radius:4px}
 .fb-demo .fb{position:absolute;top:12%;left:18%;width:64%;filter:drop-shadow(0 1px 1.5px rgba(20,50,74,.35));transform:rotate(3deg)}
 .fb-demo .fb-in{background:#FFFDF8;padding:4px;aspect-ratio:4/3;

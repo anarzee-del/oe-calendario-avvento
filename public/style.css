@@ -156,6 +156,8 @@ textarea{min-height:120px;resize:vertical;font-family:var(--f-body)}
 .capitolo .label{color:var(--primary)}
 .capitolo h2{font-size:clamp(36px,5vw,56px);margin:8px 0 18px}
 .illustrazione{aspect-ratio:16/9;width:100%;object-fit:cover;display:block;border-radius:10px;background:linear-gradient(160deg,var(--night),color-mix(in srgb,var(--night) 60%,var(--primary)));display:grid;place-items:center;color:var(--night-muted);font-family:var(--f-label);font-size:14px;margin-bottom:22px;max-width:100%;text-align:center;padding:16px}
+/* capitolo bonus: la foto si vede intera, in qualsiasi formato */
+.illustrazione.intera{aspect-ratio:auto;width:auto;height:auto;max-height:min(85vh,820px);object-fit:contain;padding:0;background:none;margin-inline:auto}
 .storia{max-width:65ch;display:grid;gap:14px}
 .storia p:first-child::first-letter{font-family:var(--f-display);font-weight:800;font-size:3.4em;float:left;line-height:.85;padding:6px 8px 0 0;color:var(--primary)}
 .segnaposto{font-family:var(--f-label);font-size:13px;color:var(--warn);border:1px dashed currentColor;border-radius:999px;padding:3px 10px;justify-self:start}

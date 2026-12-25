@@ -204,7 +204,7 @@ async function vBonus() {
     <span class="label">Capitolo bonus · ${g.traguardo} lettere ritrovate</span>
     <h2>${esc(g.titolo)}</h2>
     ${g.video ? `<video class="illustrazione video-bonus" controls playsinline preload="metadata" ${g.immagine ? `poster="${esc(g.immagine)}"` : ""} src="${esc(g.video)}">Il tuo browser non riesce a mostrare il video.</video>`
-      : g.immagine ? `<img class="illustrazione" src="${esc(g.immagine)}" alt="Immagine del capitolo bonus">` : ""}
+      : g.immagine ? `<img class="illustrazione intera" src="${esc(g.immagine)}" alt="Immagine del capitolo bonus">` : ""}
     <div class="storia">${testo.length ? testo.map((p) => `<p>${escBr(p)}</p>`).join("") : `<p class="vuoto">Il testo del capitolo bonus non è ancora stato scritto.</p>`}</div>
   </article>`;
 }
@@ -652,9 +652,9 @@ function editorGiorno(g) {
     <div class="pannello" style="margin-top:16px">
       <h3 style="font-size:22px;margin-bottom:10px">Immagine</h3>
       <div class="editor-img">
-        <div class="anteprima-full" id="ed-full">${g.img_ver ? `<img src="/api/img/${g.n}/full?v=${g.img_ver}" alt="Immagine attuale" crossorigin="anonymous">` : "Nessuna immagine"}</div>
+        <div class="anteprima-full${bonus ? " intera" : ""}" id="ed-full">${g.img_ver ? `<img src="/api/img/${g.n}/full?v=${g.img_ver}" alt="Immagine attuale" crossorigin="anonymous">` : "Nessuna immagine"}</div>
         <div style="display:grid;gap:10px;align-content:start">
-          <div class="campo" style="margin:0"><label for="e-img">${g.img_ver ? "Sostituisci l'immagine" : "Carica l'immagine"}</label><input type="file" id="e-img" accept="image/*"><span class="aiuto">Orizzontale, 16:9. Viene ridimensionata e compressa in automatico.</span></div>
+          <div class="campo" style="margin:0"><label for="e-img">${g.img_ver ? "Sostituisci l'immagine" : "Carica l'immagine"}</label><input type="file" id="e-img" accept="image/*"><span class="aiuto">${bonus ? "Qualsiasi formato, anche verticale: nel capitolo bonus si vede intera." : "Orizzontale, 16:9."} Viene ridimensionata e compressa in automatico.</span></div>
           <div class="campo" style="margin:0"><label for="e-fuoco">Parte da tenere nel francobollo</label><select id="e-fuoco">${Object.keys(FP).map((k) => `<option ${g.fuoco === k ? "selected" : ""}>${k}</option>`).join("")}</select></div>
           <div class="fb-demo" id="ed-fb">${g.img_ver ? `<span class="fb"><span class="fb-in" style="display:block"><img src="/api/img/${g.n}/thumb?v=${g.img_ver}" alt="Francobollo"></span></span>` : ""}</div>
           <button type="button" class="btn quieto" id="btn-rimuovi" data-act="rimuovi-img" style="justify-self:start" ${g.img_ver ? "" : "hidden"}>Rimuovi l'immagine</button>
@@ -809,12 +809,16 @@ function toBlob(canvas, q) {
   }, "image/webp", q));
 }
 async function versioneGrande(img) {
-  const w = Math.min(1600, img.naturalWidth), h = Math.round(img.naturalHeight * (w / img.naturalWidth));
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  c.getContext("2d").drawImage(img, 0, 0, w, h);
-  let q = 0.82, b = await toBlob(c, q);
-  while (b.size > 1_400_000 && q > 0.4) { q -= 0.12; b = await toBlob(c, q); }
-  return b;
+  // il lato lungo conta quanto la larghezza (foto verticali); se pesa ancora troppo si rimpicciolisce finché passa
+  let k = Math.min(1, 1600 / img.naturalWidth, 2000 / img.naturalHeight);
+  for (;;) {
+    const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    let q = 0.82, b = await toBlob(c, q);
+    while (b.size > 1_400_000 && q > 0.4) { q -= 0.12; b = await toBlob(c, q); }
+    if (b.size <= 1_400_000 || c.width < 400) return b;
+    k *= 0.8;
+  }
 }
 async function francobollo(img, fuoco) {
   const W = 360, H = 270, iw = img.naturalWidth, ih = img.naturalHeight;
